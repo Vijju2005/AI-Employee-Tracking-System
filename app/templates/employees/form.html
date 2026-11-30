@@ -167,46 +167,68 @@
             <i data-lucide="calendar"></i>
             <span>Date of Joining</span>
           </label>
-          <input type="date" name="date_of_joining" class="form-control"
-                 value="{{ employee.date_of_joining.strftime('%Y-%m-%d') if is_edit and employee.date_of_joining else '' }}"/>
+          <input type="date" name="date_joined" class="form-control"
+                 value="{{ (employee.date_joined.strftime('%Y-%m-%d') if employee.date_joined else '') if is_edit else '' }}"/>
         </div>
         <div class="form-group">
           <label class="form-label">
             <i data-lucide="clock"></i>
             <span>Work Schedule</span>
           </label>
-          <select name="work_schedule" class="form-control">
-            <option value="9:00 AM - 5:00 PM" {% if is_edit and employee.work_schedule == '9:00 AM - 5:00 PM' %}selected{% endif %}>General Shift (9:00 AM - 5:00 PM)</option>
-            <option value="10:00 AM - 6:00 PM" {% if is_edit and employee.work_schedule == '10:00 AM - 6:00 PM' %}selected{% endif %}>Standard Shift (10:00 AM - 6:00 PM)</option>
-            <option value="8:00 AM - 4:00 PM" {% if is_edit and employee.work_schedule == '8:00 AM - 4:00 PM' %}selected{% endif %}>Morning Shift (8:00 AM - 4:00 PM)</option>
-            <option value="1:00 PM - 9:00 PM" {% if is_edit and employee.work_schedule == '1:00 PM - 9:00 PM' %}selected{% endif %}>Afternoon Shift (1:00 PM - 9:00 PM)</option>
-            <option value="Flexible" {% if is_edit and employee.work_schedule == 'Flexible' %}selected{% endif %}>Flexible Schedule</option>
+          <select name="work_schedule_id" class="form-control">
+            <option value="">Standard Shift (Default)</option>
+            {% for s in schedules %}
+            <option value="{{ s.id }}"
+              {% if is_edit and employee.work_schedule_id == s.id %}selected{% endif %}>
+              {{ s.name }} ({{ s.start_time.strftime('%I:%M %p') }} - {{ s.end_time.strftime('%I:%M %p') }})
+            </option>
+            {% endfor %}
           </select>
         </div>
       </div>
 
-      {% if is_edit %}
-      <div class="form-group">
-        <label class="form-label">
-          <i data-lucide="toggle-left"></i>
-          <span>Account Operational Status</span>
-        </label>
-        <select name="status" class="form-control">
-          <option value="active" {% if employee.status.value == 'active' %}selected{% endif %}>Active (Login permitted)</option>
-          <option value="inactive" {% if employee.status.value == 'inactive' %}selected{% endif %}>Inactive (Suspended)</option>
-        </select>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">
+            <i data-lucide="toggle-left"></i>
+            <span>Account Operational Status</span>
+          </label>
+          <select name="status" class="form-control">
+            <option value="active" {% if not is_edit or employee.status.value == 'active' %}selected{% endif %}>Active (Login permitted)</option>
+            <option value="inactive" {% if is_edit and employee.status.value == 'inactive' %}selected{% endif %}>Inactive (Suspended)</option>
+          </select>
+        </div>
       </div>
-      {% endif %}
 
       {% if not is_edit %}
-      <div class="form-group">
-        <label class="form-label">
-          <i data-lucide="key"></i>
-          <span>Portal Access Password</span>
-        </label>
-        <input type="password" name="password" class="form-control"
-               placeholder="Leave blank for default password (Welcome@123)"/>
-        <small class="form-hint">Default password if omitted: <code>Welcome@123</code></small>
+      <div style="margin: 1.5rem 0 1rem; padding: 1rem 1.25rem; background: #F8FAFC; border: 1px solid var(--border); border-radius: var(--radius-md);">
+        <h4 style="margin: 0 0 0.5rem; font-size: 0.95rem; font-weight: 700; color: var(--navy); display: flex; align-items: center; gap: 0.5rem;">
+          <i data-lucide="key-round" style="color: var(--blue); width: 18px; height: 18px;"></i>
+          <span>Portal Login Credentials</span>
+        </h4>
+        <p style="margin: 0 0 1rem; font-size: 0.8rem; color: var(--text-sec);">
+          Configures the system account credentials for employee self-service login.
+        </p>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">
+              <i data-lucide="at-sign"></i>
+              <span>Username</span> <span class="req">*</span>
+            </label>
+            <input type="text" name="username" id="usernameInput" class="form-control"
+                   placeholder="e.g. vijju.kumar" required autocomplete="username"/>
+            <small class="form-hint">Used for sign in. Auto-suggested from email if left blank.</small>
+          </div>
+          <div class="form-group">
+            <label class="form-label">
+              <i data-lucide="lock"></i>
+              <span>Initial Password</span> <span class="req">*</span>
+            </label>
+            <input type="password" name="password" id="passwordInput" class="form-control"
+                   placeholder="Min. 8 characters (default: Welcome@123)" autocomplete="new-password"/>
+            <small class="form-hint">Defaults to <code>Welcome@123</code> if omitted.</small>
+          </div>
+        </div>
       </div>
       {% endif %}
 
@@ -222,4 +244,21 @@
     </form>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const emailInput = document.querySelector('input[name="email"]');
+  const usernameInput = document.getElementById('usernameInput');
+  if (emailInput && usernameInput) {
+    emailInput.addEventListener('blur', function() {
+      if (!usernameInput.value.trim() && emailInput.value.includes('@')) {
+        const suggested = emailInput.value.split('@')[0].toLowerCase().replace(/[^a-z0-9._]/g, '');
+        usernameInput.value = suggested;
+      }
+    });
+  }
+});
+</script>
 {% endblock %}

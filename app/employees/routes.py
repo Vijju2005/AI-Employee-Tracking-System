@@ -181,22 +181,56 @@ def add_employee():
 
         company_name = request.form.get("company_name", "").strip() or "EBT System"
         role_choice = request.form.get("role", "Employee").strip().lower()
-        schedule_id = request.form.get("work_schedule_id") or None
+        # Accept work_schedule_id or work_schedule
+        schedule_id = request.form.get("work_schedule_id") or request.form.get("work_schedule") or None
+        if schedule_id and not str(schedule_id).isdigit():
+            # If string name like "9:00 AM - 5:00 PM" was submitted, match or clear
+            sched_match = WorkSchedule.query.filter(WorkSchedule.name.ilike(f"%{schedule_id}%")).first()
+            schedule_id = sched_match.id if sched_match else None
         status = request.form.get("status", "active")
-        date_joined_str = request.form.get("date_joined", "").strip()
+        date_joined_str = request.form.get("date_joined", "").strip() or request.form.get("date_of_joining", "").strip()
+        
+        # Username and password handling with intelligent fallbacks
         username = request.form.get("username", "").strip()
-        password = request.form.get("password", "")
+        if not username and email and "@" in email:
+            base_user = email.split("@")[0].lower()
+            # Clean non-alphanumeric except dots/underscores
+            import re
+            base_user = re.sub(r"[^a-zA-Z0-9._]", "", base_user)
+            candidate_user = base_user
+            c_idx = 1
+            while User.query.filter_by(username=candidate_user).first():
+                candidate_user = f"{base_user}{c_idx}"
+                c_idx += 1
+            username = candidate_user
 
-        if not all([emp_id, full_name, email, username, password]):
-            error = "Employee ID, name, email, username, and password are required."
-        elif Employee.query.filter_by(employee_id=emp_id).first():
-            error = f"Employee ID '{emp_id}' already exists."
-        elif Employee.query.filter_by(email=email).first() or User.query.filter_by(email=email).first():
-            error = "An account/employee with this email already exists."
-        elif User.query.filter_by(username=username).first():
-            error = "Username already taken."
+        password = request.form.get("password", "").strip()
+        if not password:
+            password = "Welcome@123"
+
+        import re
+        email_pattern = r"^[\w\.-]+@[\w\.-]+\.\w+$"
+
+        if not emp_id:
+            error = "Employee ID is required."
+        elif not full_name:
+            error = "Full Name is required."
+        elif not email:
+            error = "Corporate Email is required."
+        elif not re.match(email_pattern, email):
+            error = "Please enter a valid email address (e.g. employee@company.com)."
+        elif not username:
+            error = "Username is required for the employee portal account."
+        elif not password:
+            error = "Password is required."
         elif len(password) < 8:
-            error = "Password must be at least 8 characters."
+            error = "Password must be at least 8 characters long."
+        elif Employee.query.filter_by(employee_id=emp_id).first():
+            error = f"Employee ID '{emp_id}' is already registered in the system."
+        elif Employee.query.filter_by(email=email).first() or User.query.filter_by(email=email).first():
+            error = f"An account or employee record with email '{email}' already exists."
+        elif User.query.filter_by(username=username).first():
+            error = f"Username '{username}' is already taken. Please choose another username."
         else:
             from datetime import datetime
             joined_dt = None
@@ -208,37 +242,43 @@ def add_employee():
 
             account_role = UserRole.ADMIN if role_choice == "admin" else UserRole.EMPLOYEE
 
-            user = User(
-                username=username,
-                email=email,
-                password_hash=generate_password_hash(password),
-                role=account_role,
-                is_active=(status == "active"),
-            )
-            db.session.add(user)
-            db.session.flush()
+            try:
+                user = User(
+                    username=username,
+                    email=email,
+                    password_hash=generate_password_hash(password),
+                    role=account_role,
+                    is_active=(status == "active"),
+                    is_verified=True,
+                )
+                db.session.add(user)
+                db.session.flush()
 
-            status_val = AccountStatus.ACTIVE if status == "active" else AccountStatus.INACTIVE
-            emp_kwargs = {
-                "employee_id": emp_id,
-                "full_name": full_name,
-                "email": email,
-                "phone": phone or None,
-                "department_id": int(dept_id) if dept_id else None,
-                "designation": designation or None,
-                "company_name": company_name,
-                "work_schedule_id": int(schedule_id) if schedule_id else None,
-                "status": status_val,
-                "user_id": user.id,
-            }
-            if joined_dt:
-                emp_kwargs["date_joined"] = joined_dt
+                status_val = AccountStatus.ACTIVE if status == "active" else AccountStatus.INACTIVE
+                emp_kwargs = {
+                    "employee_id": emp_id,
+                    "full_name": full_name,
+                    "email": email,
+                    "phone": phone or None,
+                    "department_id": int(dept_id) if dept_id and str(dept_id).isdigit() else None,
+                    "designation": designation or None,
+                    "company_name": company_name,
+                    "work_schedule_id": int(schedule_id) if schedule_id and str(schedule_id).isdigit() else None,
+                    "status": status_val,
+                    "user_id": user.id,
+                }
+                if joined_dt:
+                    emp_kwargs["date_joined"] = joined_dt
 
-            emp = Employee(**emp_kwargs)
-            db.session.add(emp)
-            db.session.commit()
-            flash(f"Employee '{full_name}' ({account_role.value}) added successfully with ID {emp_id}.", "success")
-            return redirect(url_for("employees.list_employees"))
+                emp = Employee(**emp_kwargs)
+                db.session.add(emp)
+                db.session.commit()
+                flash(f"Employee '{full_name}' ({account_role.value}) added successfully with ID {emp_id}.", "success")
+                return redirect(url_for("employees.list_employees"))
+            except Exception as e:
+                db.session.rollback()
+                current_app.logger.error(f"Error creating employee '{full_name}': {e}")
+                error = f"Database error creating employee profile: {str(e)}"
 
     auto_emp_id = get_next_employee_id()
     return render_template("employees/form.html", departments=departments,
