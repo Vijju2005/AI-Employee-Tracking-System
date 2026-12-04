@@ -2,32 +2,20 @@
 {% block title %}Sign In{% endblock %}
 
 {% block auth_content %}
-<!-- Circle Avatar Icon matching screenshot -->
-<div class="auth-card-avatar-wrap">
-  <div class="auth-card-avatar">
-    <svg viewBox="0 0 48 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="24" cy="9" r="6" fill="#1E50D4"/>
-      <path d="M14 28 C14 20, 34 20, 34 28 Z" fill="#1E50D4"/>
-      <circle cx="10" cy="11" r="4.5" fill="#3B82F6"/>
-      <path d="M2 28 C2 22, 18 22, 18 28 Z" fill="#3B82F6"/>
-      <circle cx="38" cy="11" r="4.5" fill="#3B82F6"/>
-      <path d="M30 28 C30 22, 46 22, 46 28 Z" fill="#3B82F6"/>
-    </svg>
-  </div>
+<div class="hrms-card-icon" aria-hidden="true">
+  <i data-lucide="user-check" style="width:24px;height:24px;"></i>
 </div>
 
-<!-- Card Heading & Subtitle -->
-<div class="auth-card-head">
-  <h2 class="auth-card-title">Welcome Back</h2>
-  <p class="auth-card-subtitle">Sign in to your HRMS360 account</p>
+<div class="hrms-card-head">
+  <h2 class="hrms-card-title">Welcome Back</h2>
+  <p class="hrms-card-subtitle">Sign in to your HRMS360 account.</p>
 </div>
 
-<!-- Flash & Error alerts -->
 {% with messages = get_flashed_messages(with_categories=true) %}
   {% if messages %}
     {% for category, message in messages %}
-      <div class="alert alert-{{ category if category != 'message' else 'info' }} auth-card-alert">
-        <i data-lucide="{{ 'check-circle-2' if category == 'success' else 'alert-circle' }}" style="width:15px;height:15px;flex-shrink:0;"></i>
+      <div class="hrms-alert hrms-alert-{{ category if category in ('danger', 'success') else 'info' }}" role="alert">
+        <i data-lucide="{{ 'check-circle-2' if category == 'success' else 'alert-circle' }}" style="width:16px;height:16px;flex-shrink:0;margin-top:1px;"></i>
         <span>{{ message }}</span>
       </div>
     {% endfor %}
@@ -35,42 +23,37 @@
 {% endwith %}
 
 {% if error %}
-<div class="alert alert-danger auth-card-alert">
-  <i data-lucide="alert-circle" style="width:15px;height:15px;flex-shrink:0;"></i>
+<div class="hrms-alert hrms-alert-danger" role="alert">
+  <i data-lucide="alert-circle" style="width:16px;height:16px;flex-shrink:0;margin-top:1px;"></i>
   <span>{{ error }}</span>
 </div>
 {% endif %}
 
-<!-- 3-Role Selector Segmented Pills (Employee, Admin, Super Admin) -->
-<div class="auth-role-tabs" id="authRoleTabs" role="tablist" aria-label="Select sign-in role">
-  <button type="button" class="auth-role-tab active" data-role="employee" onclick="selectRole('employee')">
+<div class="hrms-role-tabs" id="authRoleTabs" role="tablist" aria-label="Select sign-in role">
+  <button type="button" class="hrms-role-tab active" data-role="employee" onclick="selectRole('employee')" role="tab" aria-selected="true">
     <i data-lucide="user"></i>
     <span>Employee</span>
   </button>
-  <button type="button" class="auth-role-tab" data-role="admin" onclick="selectRole('admin')">
+  <button type="button" class="hrms-role-tab" data-role="admin" onclick="selectRole('admin')" role="tab" aria-selected="false">
     <i data-lucide="shield-check"></i>
     <span>Admin</span>
   </button>
-  <button type="button" class="auth-role-tab" data-role="superadmin" onclick="selectRole('superadmin')">
+  <button type="button" class="hrms-role-tab" data-role="superadmin" onclick="selectRole('superadmin')" role="tab" aria-selected="false">
     <i data-lucide="crown"></i>
     <span>Super Admin</span>
   </button>
 </div>
 
-<!-- Sign In Form -->
-<form method="POST" action="{{ url_for('auth.login') }}" data-loading class="auth-form-wrap" id="loginForm" novalidate>
+<form method="POST" action="{{ url_for('auth.login') }}" id="loginForm" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
   <input type="hidden" name="role_hint" id="roleHint" value="employee"/>
 
   {% if companies %}
-  <!-- Company Selection -->
-  <div class="auth-field-block">
-    <label for="companySelect" class="auth-field-label">Company / Organization</label>
-    <div class="auth-input-group">
-      <span class="auth-input-icon">
-        <i data-lucide="building-2"></i>
-      </span>
-      <select id="companySelect" name="company_id" class="auth-form-input" style="padding-left:2.4rem;">
+  <div class="hrms-field">
+    <label for="companySelect" class="hrms-label">Company / Organization</label>
+    <div class="hrms-input-wrap">
+      <span class="hrms-input-icon"><i data-lucide="building-2"></i></span>
+      <select id="companySelect" name="company_id" class="hrms-input">
         <option value="">All / Default Organization</option>
         {% for comp in companies %}
         <option value="{{ comp.id }}">{{ comp.name }}</option>
@@ -80,79 +63,64 @@
   </div>
   {% endif %}
 
-  <!-- Identifier Input -->
-  <div class="auth-field-block">
-    <label for="identifier" class="auth-field-label">Username or Work Email</label>
-    <div class="auth-input-group">
-      <span class="auth-input-icon">
-        <i data-lucide="mail"></i>
-      </span>
-      <input type="text" id="identifier" name="identifier" class="auth-form-input"
+  <div class="hrms-field">
+    <label for="identifier" class="hrms-label">Username or Work Email</label>
+    <div class="hrms-input-wrap">
+      <span class="hrms-input-icon"><i data-lucide="mail"></i></span>
+      <input type="text" id="identifier" name="identifier" class="hrms-input"
              placeholder="Enter username or corporate email" required autocomplete="username"/>
     </div>
   </div>
 
-  <!-- Password Input with Toggle -->
-  <div class="auth-field-block">
-    <label for="password" class="auth-field-label">Password</label>
-    <div class="auth-input-group">
-      <span class="auth-input-icon">
-        <i data-lucide="lock"></i>
-      </span>
-      <input type="password" id="password" name="password" class="auth-form-input auth-password-input"
+  <div class="hrms-field">
+    <label for="password" class="hrms-label">Password</label>
+    <div class="hrms-input-wrap">
+      <span class="hrms-input-icon"><i data-lucide="lock"></i></span>
+      <input type="password" id="password" name="password" class="hrms-input hrms-input-pwd"
              placeholder="Enter your password" required autocomplete="current-password"/>
-      <button type="button" onclick="togglePasswordVisibility()" class="auth-pwd-toggle-btn" title="Toggle password visibility" aria-label="Toggle password visibility">
-        <i data-lucide="eye-off" id="pwdEyeIcon"></i>
+      <button type="button" onclick="togglePasswordVisibility()" class="hrms-pwd-toggle"
+              title="Toggle password visibility" aria-label="Toggle password visibility">
+        <i data-lucide="eye-off" id="pwdEyeIcon" style="width:16px;height:16px;"></i>
       </button>
     </div>
   </div>
 
-  <!-- Client-side validation alert placeholder -->
-  <div id="clientLoginErr" class="alert alert-danger auth-card-alert" style="display:none;margin-bottom:0;">
-    <i data-lucide="alert-circle" style="width:15px;height:15px;flex-shrink:0;"></i>
+  <div id="clientLoginErr" class="hrms-alert hrms-alert-danger" style="display:none;" role="alert">
+    <i data-lucide="alert-circle" style="width:16px;height:16px;flex-shrink:0;margin-top:1px;"></i>
     <span id="clientLoginErrText"></span>
   </div>
 
-  <!-- Keep me signed in & Forgot Password Row -->
-  <div class="auth-options-row">
-    <label class="auth-checkbox-label">
-      <input type="checkbox" name="remember" class="auth-checkbox"/>
+  <div class="hrms-options-row">
+    <label class="hrms-checkbox-label">
+      <input type="checkbox" name="remember" class="hrms-checkbox"/>
       <span>Keep me signed in</span>
     </label>
-    <a href="{{ url_for('auth.forgot_password') }}" class="auth-forgot-link">Forgot Password?</a>
+    <a href="{{ url_for('auth.forgot_password') }}" class="hrms-forgot-link">Forgot Password?</a>
   </div>
 
-  <!-- Full-Width Royal Blue Sign In Button -->
-  <button type="submit" class="auth-submit-btn">
+  <button type="submit" class="hrms-submit-btn">
     <i data-lucide="log-in" style="width:18px;height:18px;"></i>
     <span>Sign In</span>
   </button>
-
-  <!-- Create Account Link -->
-  <div class="auth-register-row">
-    <span>Don't have an account?</span>
-    <a href="{{ url_for('auth.register') }}" class="auth-create-link">Create Account</a>
-  </div>
-
-  <!-- Security Badge matching screenshot -->
-  <div class="auth-security-badge">
-    <i data-lucide="check-circle-2"></i>
-    <span>Protected by <strong>HRMS360</strong> Enterprise Security</span>
-  </div>
 </form>
 {% endblock %}
 
 {% block extra_js %}
 <script>
 function selectRole(role) {
-  document.querySelectorAll('.auth-role-tab').forEach(t => t.classList.remove('active'));
-  document.querySelector(`.auth-role-tab[data-role="${role}"]`)?.classList.add('active');
-  document.getElementById('roleHint').value = role;
+  document.querySelectorAll('.hrms-role-tab').forEach(function(tab) {
+    var isTarget = tab.getAttribute('data-role') === role;
+    tab.classList.toggle('active', isTarget);
+    tab.setAttribute('aria-selected', isTarget ? 'true' : 'false');
+  });
+  var hint = document.getElementById('roleHint');
+  if (hint) hint.value = role;
 }
 
 function togglePasswordVisibility() {
-  const pwdInput = document.getElementById('password');
-  const icon = document.getElementById('pwdEyeIcon');
+  var pwdInput = document.getElementById('password');
+  var icon = document.getElementById('pwdEyeIcon');
+  if (!pwdInput || !icon) return;
   if (pwdInput.type === 'password') {
     pwdInput.type = 'text';
     icon.setAttribute('data-lucide', 'eye');
@@ -166,16 +134,14 @@ function togglePasswordVisibility() {
 }
 
 document.getElementById('loginForm')?.addEventListener('submit', function(e) {
-  const idVal = document.getElementById('identifier').value.trim();
-  const pwdVal = document.getElementById('password').value;
-  const errBox = document.getElementById('clientLoginErr');
-  const errTxt = document.getElementById('clientLoginErrText');
+  var idVal = (document.getElementById('identifier')?.value || '').trim();
+  var pwdVal = document.getElementById('password')?.value || '';
+  var errBox = document.getElementById('clientLoginErr');
+  var errTxt = document.getElementById('clientLoginErrText');
   if (!idVal || !pwdVal) {
     e.preventDefault();
-    errTxt.textContent = 'Please enter both username/email and password.';
-    errBox.style.display = 'flex';
-    const btn = this.querySelector('button[type="submit"]');
-    if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="log-in" style="width:18px;height:18px;"></i><span>Sign In</span>'; if (typeof lucide !== 'undefined') lucide.createIcons(); }
+    if (errTxt) errTxt.textContent = 'Please enter both username/email and password.';
+    if (errBox) errBox.style.display = 'flex';
   }
 });
 </script>

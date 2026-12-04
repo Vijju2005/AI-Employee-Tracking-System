@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Edit Offer Letter{% endblock %}
+{% block page_title %}Edit Offer Letter{% endblock %}
+
+{% block content %}
+<div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.25rem;">
+  <div>
+    <h1 style="margin:0;font-size:1.35rem;font-weight:800;color:var(--navy);">Edit Offer Letter</h1>
+    <p style="margin:0.2rem 0 0;font-size:0.86rem;color:var(--text-sec);">Update details and regenerate the corporate A4 PDF for {{ ol.employee.full_name }}.</p>
+  </div>
+  <a href="{{ url_for('offer_letters.view', ol_id=ol.id) }}" class="btn btn-ghost">Back to Offer Letter</a>
+</div>
+
+<form method="POST" action="{{ url_for('offer_letters.edit', ol_id=ol.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+
+  <div class="card" style="margin-bottom:1.15rem;">
+    <div class="card-header"><h3 style="margin:0;">Employee &amp; Employment Details</h3></div>
+    <div class="card-body grid-2" style="gap:1rem;">
+      <div class="form-group">
+        <label class="form-label">Employee Name</label>
+        <input type="text" name="employee_name" class="form-control" value="{{ details.get('employee_name', ol.employee.full_name) }}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Employee ID</label>
+        <input type="text" name="employee_code" class="form-control" value="{{ details.get('employee_code', ol.employee.employee_id) }}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Designation / Job Title *</label>
+        <input type="text" name="position" class="form-control" value="{{ ol.position }}" required/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Department</label>
+        <input type="text" name="department_name" class="form-control" value="{{ ol.department_name or '' }}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Company Name</label>
+        <input type="text" name="company_name" class="form-control" value="{{ details.get('company_name', '') }}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Work Location</label>
+        <input type="text" name="work_location" class="form-control" value="{{ details.get('work_location', '') }}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Employment Type</label>
+        <input type="text" name="employment_type" class="form-control" value="{{ details.get('employment_type', 'Full-Time') }}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Work Schedule</label>
+        <input type="text" name="work_schedule" class="form-control" value="{{ details.get('work_schedule', '') }}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Joining Date</label>
+        <input type="date" name="joining_date" class="form-control" value="{{ ol.joining_date.strftime('%Y-%m-%d') if ol.joining_date else details.get('joining_date', '') }}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Reporting Manager</label>
+        <input type="text" name="reporting_manager" class="form-control" value="{{ details.get('reporting_manager', '') }}"/>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.15rem;">
+    <div class="card-header"><h3 style="margin:0;">Compensation &amp; Offer Details</h3></div>
+    <div class="card-body grid-2" style="gap:1rem;">
+      <div class="form-group">
+        <label class="form-label">Annual CTC (Numeric)</label>
+        <input type="number" step="0.01" min="0" name="ctc_amount" class="form-control" value="{{ ol.ctc_amount if ol.ctc_amount is not none else '' }}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Monthly Salary</label>
+        <input type="text" name="monthly_salary" class="form-control" value="{{ details.get('monthly_salary', '') }}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Stipend (Intern)</label>
+        <input type="text" name="stipend" class="form-control" value="{{ details.get('stipend', '') }}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Payment Frequency</label>
+        <input type="text" name="payment_frequency" class="form-control" value="{{ details.get('payment_frequency', 'Monthly') }}"/>
+      </div>
+      <div class="form-group" style="grid-column:1 / -1;">
+        <label class="form-label">Other Benefits / Allowances</label>
+        <input type="text" name="benefits" class="form-control" value="{{ details.get('benefits', '') }}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Offer Title *</label>
+        <input type="text" name="title" class="form-control" value="{{ ol.title }}" required/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Authorized Signatory</label>
+        <input type="text" name="authorized_signatory" class="form-control" value="{{ details.get('authorized_signatory', '') }}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Offer Date</label>
+        <input type="date" name="offer_date" class="form-control" value="{{ details.get('offer_date', '') }}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Offer Valid Until</label>
+        <input type="date" name="valid_until" class="form-control" value="{{ details.get('valid_until', '') }}"/>
+      </div>
+      <div class="form-group" style="grid-column:1 / -1;">
+        <label class="form-label">Terms &amp; Conditions</label>
+        <textarea name="terms_and_conditions" rows="3" class="form-control">{{ details.get('terms_and_conditions', '') }}</textarea>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;justify-content:flex-end;gap:0.75rem;">
+    <a href="{{ url_for('offer_letters.view', ol_id=ol.id) }}" class="btn btn-ghost">Cancel</a>
+    <button type="submit" class="btn btn-primary">Save &amp; Regenerate PDF</button>
+  </div>
+</form>
+{% endblock %}

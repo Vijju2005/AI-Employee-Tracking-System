@@ -130,18 +130,6 @@
           <span class="nav-icon"><i data-lucide="book-open-check"></i></span>
           <span class="nav-label">Company Policies</span>
         </a>
-        <a href="{{ url_for('offer_letters.index') }}" class="nav-item {% if 'offer_letters' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="file-badge"></i></span>
-          <span class="nav-label">Offer Letters</span>
-        </a>
-        <a href="{{ url_for('engagement.birthdays') }}" class="nav-item {% if request.endpoint in ('engagement.birthdays', 'engagement.birthday_templates') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="cake"></i></span>
-          <span class="nav-label">Birthdays</span>
-        </a>
-        <a href="{{ url_for('engagement.broadcasts') }}" class="nav-item {% if request.endpoint == 'engagement.broadcasts' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="megaphone"></i></span>
-          <span class="nav-label">Broadcasts</span>
-        </a>
         <a href="{{ url_for('employees.profile') }}" class="nav-item {% if request.endpoint == 'employees.profile' %}active{% endif %}">
           <span class="nav-icon"><i data-lucide="user-cog"></i></span>
           <span class="nav-label">My Profile</span>
@@ -198,18 +186,6 @@
         <a href="{{ url_for('dashboard.supervisor_dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard.supervisor_dashboard' %}active{% endif %}">
           <span class="nav-icon"><i data-lucide="layout-dashboard"></i></span>
           <span class="nav-label">Team Dashboard</span>
-        </a>
-        <a href="{{ url_for('offer_letters.index') }}" class="nav-item {% if 'offer_letters' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="file-badge"></i></span>
-          <span class="nav-label">Offer Letters</span>
-        </a>
-        <a href="{{ url_for('engagement.birthdays') }}" class="nav-item {% if request.endpoint in ('engagement.birthdays', 'engagement.birthday_templates') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="cake"></i></span>
-          <span class="nav-label">Birthdays</span>
-        </a>
-        <a href="{{ url_for('engagement.broadcasts') }}" class="nav-item {% if request.endpoint == 'engagement.broadcasts' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="megaphone"></i></span>
-          <span class="nav-label">Broadcasts</span>
         </a>
         <a href="{{ url_for('employees.profile') }}" class="nav-item {% if request.endpoint == 'employees.profile' %}active{% endif %}">
           <span class="nav-icon"><i data-lucide="user-cog"></i></span>

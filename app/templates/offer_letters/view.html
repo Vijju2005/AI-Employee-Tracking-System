@@ -18,7 +18,11 @@
   </div>
   <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
     {% if ol.file_path %}
-    <a href="{{ url_for('offer_letters.download', ol_id=ol.id) }}" class="btn btn-outline-navy">Download Document</a>
+    <a href="{{ url_for('offer_letters.preview', ol_id=ol.id) }}" target="_blank" class="btn btn-primary">Preview PDF</a>
+    <a href="{{ url_for('offer_letters.download', ol_id=ol.id) }}" class="btn btn-outline-navy">Download PDF</a>
+    {% endif %}
+    {% if current_user.is_hr_or_admin %}
+    <a href="{{ url_for('offer_letters.edit', ol_id=ol.id) }}" class="btn btn-outline-navy">Edit Details</a>
     {% endif %}
     {% if current_user.employee and ol.employee_id == current_user.employee.id and ol.status != 'accepted' %}
     <form method="POST" action="{{ url_for('offer_letters.accept', ol_id=ol.id) }}" style="margin:0;">

@@ -1,78 +1,148 @@
 {% extends "base.html" %}
-{% block title %}Create Offer Letter | HRMS360{% endblock %}
-{% block topbar_title %}Create Offer Letter{% endblock %}
-
-{% block breadcrumbs %}
-<nav class="breadcrumb">
-  <a href="{{ url_for('offer_letters.index') }}">Offer Letters</a>
-  <span class="breadcrumb-sep">/</span>
-  <span class="breadcrumb-current">Create</span>
-</nav>
-{% endblock %}
+{% block title %}Create Offer Letter{% endblock %}
+{% block page_title %}Create Offer Letter{% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <div class="page-header-text">
-    <h1><i data-lucide="file-plus-2" style="color:var(--blue);"></i> <span>Issue Offer Letter</span></h1>
-    <p>Create and issue an official employment offer letter to a workforce member.</p>
+<div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.25rem;">
+  <div>
+    <h1 style="margin:0;font-size:1.35rem;font-weight:800;color:var(--navy);">Generate Offer Letter</h1>
+    <p style="margin:0.2rem 0 0;font-size:0.86rem;color:var(--text-sec);">Enter employee, employment, compensation, and offer terms to generate a corporate A4 PDF.</p>
   </div>
-  <a href="{{ url_for('offer_letters.index') }}" class="btn btn-outline-navy">Back to Offer Letters</a>
+  <a href="{{ url_for('offer_letters.index') }}" class="btn btn-ghost">Back to Offer Letters</a>
 </div>
 
-<div class="card" style="max-width:760px;">
-  <div class="card-header"><h3>Offer Letter Details</h3></div>
-  <div class="card-body">
-    <form method="POST" action="{{ url_for('offer_letters.create') }}" enctype="multipart/form-data">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+<form method="POST" action="{{ url_for('offer_letters.create') }}" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Employee <span class="req">*</span></label>
-          <select name="employee_id" class="form-control searchable-select" required>
-            <option value="">-- Select Employee --</option>
-            {% for emp in employees %}
-            <option value="{{ emp.id }}">{{ emp.full_name }} ({{ emp.employee_id }})</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Offer Title <span class="req">*</span></label>
-          <input type="text" name="title" class="form-control" required placeholder="e.g., Full-Time Offer — Senior Engineer"/>
-        </div>
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Position / Role <span class="req">*</span></label>
-          <input type="text" name="position" class="form-control" required placeholder="e.g., Senior Software Engineer"/>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Department</label>
-          <input type="text" name="department_name" class="form-control" placeholder="e.g., Engineering"/>
-        </div>
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Joining Date</label>
-          <input type="date" name="joining_date" class="form-control"/>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Annual CTC (INR)</label>
-          <input type="number" name="ctc_amount" class="form-control" step="100" min="0" placeholder="e.g., 1200000"/>
-        </div>
-      </div>
-
+  <div class="card" style="margin-bottom:1.15rem;">
+    <div class="card-header"><h3 style="margin:0;">1. Employee Details</h3></div>
+    <div class="card-body grid-2" style="gap:1rem;">
       <div class="form-group">
-        <label class="form-label">Upload Offer Document (PDF, DOC, DOCX, PNG, JPG — max 5 MB)</label>
-        <input type="file" name="document" class="form-control" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"/>
+        <label class="form-label">Select Employee *</label>
+        <select name="employee_id" class="form-control" required>
+          <option value="">-- Choose Employee --</option>
+          {% for e in employees %}
+          <option value="{{ e.id }}">{{ e.full_name }} ({{ e.employee_id }})</option>
+          {% endfor %}
+        </select>
       </div>
-
-      <div style="display:flex;gap:0.75rem;justify-content:flex-end;margin-top:1rem;">
-        <a href="{{ url_for('offer_letters.index') }}" class="btn btn-outline-navy">Cancel</a>
-        <button type="submit" class="btn btn-primary">Issue Offer Letter</button>
+      <div class="form-group">
+        <label class="form-label">Employee Name (Override)</label>
+        <input type="text" name="employee_name" class="form-control" placeholder="Defaults to selected employee"/>
       </div>
-    </form>
+      <div class="form-group">
+        <label class="form-label">Employee ID (Override)</label>
+        <input type="text" name="employee_code" class="form-control" placeholder="Defaults to selected employee ID"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Designation / Job Title *</label>
+        <input type="text" name="position" class="form-control" placeholder="e.g., Senior Software Engineer" required/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Department</label>
+        <input type="text" name="department_name" class="form-control" placeholder="e.g., Engineering"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Company Name</label>
+        <input type="text" name="company_name" class="form-control" placeholder="Defaults to employee's company"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Work Location</label>
+        <input type="text" name="work_location" class="form-control" placeholder="e.g., Bengaluru / Hybrid"/>
+      </div>
+    </div>
   </div>
-</div>
+
+  <div class="card" style="margin-bottom:1.15rem;">
+    <div class="card-header"><h3 style="margin:0;">2. Employment Details</h3></div>
+    <div class="card-body grid-2" style="gap:1rem;">
+      <div class="form-group">
+        <label class="form-label">Employment Type</label>
+        <select name="employment_type" class="form-control">
+          <option value="Full-Time">Full-Time</option>
+          <option value="Part-Time">Part-Time</option>
+          <option value="Internship">Internship</option>
+          <option value="Contract">Contract</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Work Schedule</label>
+        <input type="text" name="work_schedule" class="form-control" placeholder="e.g., Mon-Fri, 9:30 AM - 6:30 PM"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Joining Date</label>
+        <input type="date" name="joining_date" class="form-control"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Reporting Manager</label>
+        <input type="text" name="reporting_manager" class="form-control" placeholder="e.g., VP of Engineering"/>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.15rem;">
+    <div class="card-header"><h3 style="margin:0;">3. Compensation Details</h3></div>
+    <div class="card-body grid-2" style="gap:1rem;">
+      <div class="form-group">
+        <label class="form-label">Annual CTC (Numeric, Optional)</label>
+        <input type="number" step="0.01" min="0" name="ctc_amount" class="form-control" placeholder="e.g., 1200000"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Monthly Salary (Optional)</label>
+        <input type="text" name="monthly_salary" class="form-control" placeholder="e.g., INR 1,00,000 / month"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Stipend (For Interns, Optional)</label>
+        <input type="text" name="stipend" class="form-control" placeholder="e.g., INR 25,000 / month"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Payment Frequency</label>
+        <select name="payment_frequency" class="form-control">
+          <option value="Monthly">Monthly</option>
+          <option value="Bi-Weekly">Bi-Weekly</option>
+          <option value="Annual">Annual</option>
+        </select>
+      </div>
+      <div class="form-group" style="grid-column:1 / -1;">
+        <label class="form-label">Other Benefits / Allowances (Optional)</label>
+        <input type="text" name="benefits" class="form-control" placeholder="e.g., Health Insurance, Performance Bonus, Meal Allowance"/>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.25rem;">
+    <div class="card-header"><h3 style="margin:0;">4. Offer Details &amp; Document</h3></div>
+    <div class="card-body grid-2" style="gap:1rem;">
+      <div class="form-group">
+        <label class="form-label">Offer Letter Title *</label>
+        <input type="text" name="title" class="form-control" value="Offer of Employment" required/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Authorized Signatory</label>
+        <input type="text" name="authorized_signatory" class="form-control" placeholder="e.g., Head of Human Resources"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Offer Date</label>
+        <input type="date" name="offer_date" class="form-control"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Offer Valid Until</label>
+        <input type="date" name="valid_until" class="form-control"/>
+      </div>
+      <div class="form-group" style="grid-column:1 / -1;">
+        <label class="form-label">Additional Terms &amp; Conditions</label>
+        <textarea name="terms_and_conditions" rows="3" class="form-control" placeholder="Enter probation, confidentiality, or notice period terms..."></textarea>
+      </div>
+      <div class="form-group" style="grid-column:1 / -1;">
+        <label class="form-label">Upload Custom Offer Document (Optional — leave blank to auto-generate A4 PDF)</label>
+        <input type="file" name="document" class="form-control" accept=".pdf,.doc,.docx,.png,.jpg"/>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;justify-content:flex-end;gap:0.75rem;">
+    <a href="{{ url_for('offer_letters.index') }}" class="btn btn-ghost">Cancel</a>
+    <button type="submit" class="btn btn-primary">Generate Offer Letter</button>
+  </div>
+</form>
 {% endblock %}
