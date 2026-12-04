@@ -33,7 +33,7 @@
             <i data-lucide="user"></i>
             <span>Select Target Employee</span> <span class="req">*</span>
           </label>
-          <select name="employee_id" class="form-control" required>
+          <select name="employee_id" class="form-control searchable-select" required data-search-placeholder="Search employee...">
             <option value="">-- Choose Employee --</option>
             {% for emp in employees %}
             <option value="{{ emp.id }}" {% if prediction and prediction.employee_id == emp.id %}selected{% endif %}>

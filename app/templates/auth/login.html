@@ -19,7 +19,7 @@
 <!-- Card Heading & Subtitle -->
 <div class="auth-card-head">
   <h2 class="auth-card-title">Welcome Back</h2>
-  <p class="auth-card-subtitle">Sign in to your EBT System account</p>
+  <p class="auth-card-subtitle">Sign in to your HRMS360 account</p>
 </div>
 
 <!-- Flash & Error alerts -->
@@ -41,46 +41,76 @@
 </div>
 {% endif %}
 
-<!-- 3-Role Selector Segmented Bar matching screenshot -->
-<div class="auth-role-tabs" id="authRoleTabs">
-  <button type="button" class="auth-role-tab active" data-role="admin" onclick="selectRole('admin')">
-    <i data-lucide="shield-check"></i>
-    <span>Admin /<br class="role-break"> HR</span>
-  </button>
-  <button type="button" class="auth-role-tab" data-role="employee" onclick="selectRole('employee')">
+<!-- 3-Role Selector Segmented Pills (Employee, Admin, Super Admin) -->
+<div class="auth-role-tabs" id="authRoleTabs" role="tablist" aria-label="Select sign-in role">
+  <button type="button" class="auth-role-tab active" data-role="employee" onclick="selectRole('employee')">
     <i data-lucide="user"></i>
     <span>Employee</span>
   </button>
+  <button type="button" class="auth-role-tab" data-role="admin" onclick="selectRole('admin')">
+    <i data-lucide="shield-check"></i>
+    <span>Admin</span>
+  </button>
   <button type="button" class="auth-role-tab" data-role="superadmin" onclick="selectRole('superadmin')">
     <i data-lucide="crown"></i>
-    <span>Super<br class="role-break"> Admin</span>
+    <span>Super Admin</span>
   </button>
 </div>
 
 <!-- Sign In Form -->
-<form method="POST" action="{{ url_for('auth.login') }}" data-loading class="auth-form-wrap">
+<form method="POST" action="{{ url_for('auth.login') }}" data-loading class="auth-form-wrap" id="loginForm" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-  <input type="hidden" name="role_hint" id="roleHint" value="admin"/>
+  <input type="hidden" name="role_hint" id="roleHint" value="employee"/>
+
+  {% if companies %}
+  <!-- Company Selection -->
+  <div class="auth-field-block">
+    <label for="companySelect" class="auth-field-label">Company / Organization</label>
+    <div class="auth-input-group">
+      <span class="auth-input-icon">
+        <i data-lucide="building-2"></i>
+      </span>
+      <select id="companySelect" name="company_id" class="auth-form-input" style="padding-left:2.4rem;">
+        <option value="">All / Default Organization</option>
+        {% for comp in companies %}
+        <option value="{{ comp.id }}">{{ comp.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  {% endif %}
 
   <!-- Identifier Input -->
-  <div class="auth-input-group">
-    <span class="auth-input-icon">
-      <i data-lucide="mail"></i>
-    </span>
-    <input type="text" id="identifier" name="identifier" class="auth-form-input"
-           placeholder="Username or Work Email" required autocomplete="username"/>
+  <div class="auth-field-block">
+    <label for="identifier" class="auth-field-label">Username or Work Email</label>
+    <div class="auth-input-group">
+      <span class="auth-input-icon">
+        <i data-lucide="mail"></i>
+      </span>
+      <input type="text" id="identifier" name="identifier" class="auth-form-input"
+             placeholder="Enter username or corporate email" required autocomplete="username"/>
+    </div>
   </div>
 
   <!-- Password Input with Toggle -->
-  <div class="auth-input-group">
-    <span class="auth-input-icon">
-      <i data-lucide="lock"></i>
-    </span>
-    <input type="password" id="password" name="password" class="auth-form-input auth-password-input"
-           placeholder="Password" required autocomplete="current-password"/>
-    <button type="button" onclick="togglePasswordVisibility()" class="auth-pwd-toggle-btn" title="Toggle password visibility">
-      <i data-lucide="eye-off" id="pwdEyeIcon"></i>
-    </button>
+  <div class="auth-field-block">
+    <label for="password" class="auth-field-label">Password</label>
+    <div class="auth-input-group">
+      <span class="auth-input-icon">
+        <i data-lucide="lock"></i>
+      </span>
+      <input type="password" id="password" name="password" class="auth-form-input auth-password-input"
+             placeholder="Enter your password" required autocomplete="current-password"/>
+      <button type="button" onclick="togglePasswordVisibility()" class="auth-pwd-toggle-btn" title="Toggle password visibility" aria-label="Toggle password visibility">
+        <i data-lucide="eye-off" id="pwdEyeIcon"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Client-side validation alert placeholder -->
+  <div id="clientLoginErr" class="alert alert-danger auth-card-alert" style="display:none;margin-bottom:0;">
+    <i data-lucide="alert-circle" style="width:15px;height:15px;flex-shrink:0;"></i>
+    <span id="clientLoginErrText"></span>
   </div>
 
   <!-- Keep me signed in & Forgot Password Row -->
@@ -107,7 +137,7 @@
   <!-- Security Badge matching screenshot -->
   <div class="auth-security-badge">
     <i data-lucide="check-circle-2"></i>
-    <span>Your data is safe with <strong>EBT System</strong></span>
+    <span>Protected by <strong>HRMS360</strong> Enterprise Security</span>
   </div>
 </form>
 {% endblock %}
@@ -134,5 +164,19 @@ function togglePasswordVisibility() {
     lucide.createIcons();
   }
 }
+
+document.getElementById('loginForm')?.addEventListener('submit', function(e) {
+  const idVal = document.getElementById('identifier').value.trim();
+  const pwdVal = document.getElementById('password').value;
+  const errBox = document.getElementById('clientLoginErr');
+  const errTxt = document.getElementById('clientLoginErrText');
+  if (!idVal || !pwdVal) {
+    e.preventDefault();
+    errTxt.textContent = 'Please enter both username/email and password.';
+    errBox.style.display = 'flex';
+    const btn = this.querySelector('button[type="submit"]');
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="log-in" style="width:18px;height:18px;"></i><span>Sign In</span>'; if (typeof lucide !== 'undefined') lucide.createIcons(); }
+  }
+});
 </script>
 {% endblock %}

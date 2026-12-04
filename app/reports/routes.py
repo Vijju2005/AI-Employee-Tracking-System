@@ -22,7 +22,7 @@ from app.extensions import db
 from app.models import (
     Attendance, Break, LeaveRequest, Employee, User, UserRole,
     Payslip, EmployeeSalary, Expense, ExpenseCategory, ExpenseStatus,
-    Department, AccountStatus, LeaveStatus, AttendanceStatus
+    ExpenseType, CalendarYear, Department, AccountStatus, LeaveStatus, AttendanceStatus
 )
 from app.time_utils import format_local_time, format_local_date, parse_iso_date
 
@@ -87,8 +87,10 @@ def index(report_type="expense"):
         return redirect(url_for("reports.index", report_type="attendance"))
 
     # Fetch filter options
-    departments = Department.query.order_by(Department.name).all() if current_user.is_admin else []
-    employees = Employee.query.order_by(Employee.full_name).all() if current_user.is_admin else []
+    departments = Department.query.order_by(Department.name).all() if current_user.is_hr_or_admin else []
+    employees = Employee.query.order_by(Employee.full_name).all() if current_user.is_hr_or_admin else []
+    calendar_years = CalendarYear.query.order_by(CalendarYear.start_date.desc()).all()
+    expense_types = ExpenseType.query.order_by(ExpenseType.name.asc()).all()
 
     # Get filter query parameters
     from_date_str = request.args.get("from_date", "").strip()
@@ -96,6 +98,8 @@ def index(report_type="expense"):
     target_date_str = request.args.get("target_date", "").strip()
     selected_emp_id = request.args.get("employee_id", "").strip()
     selected_dept_id = request.args.get("dept_id", "").strip()
+    selected_cy_id = request.args.get("calendar_year", "").strip()
+    selected_exp_type_id = request.args.get("expense_type_id", "").strip()
     status_filter = request.args.get("status", "").strip()
     category_filter = request.args.get("category", "").strip()
     search_q = request.args.get("q", "").strip()
@@ -119,6 +123,8 @@ def index(report_type="expense"):
         search_q=search_q,
         page=page,
         per_page=per_page,
+        calendar_year_id=selected_cy_id,
+        expense_type_id=selected_exp_type_id,
     )
 
     return render_template(
@@ -127,6 +133,10 @@ def index(report_type="expense"):
         report_configs=REPORT_CONFIGS,
         departments=departments,
         employees=employees,
+        calendar_years=calendar_years,
+        expense_types=expense_types,
+        selected_cy_id=selected_cy_id,
+        selected_exp_type_id=selected_exp_type_id,
         from_date=from_date_str,
         to_date=to_date_str,
         target_date=target_date.isoformat(),
@@ -161,6 +171,8 @@ def export_report(report_type):
     target_date_str = request.args.get("target_date", "").strip()
     selected_emp_id = request.args.get("employee_id", "").strip()
     selected_dept_id = request.args.get("dept_id", "").strip()
+    selected_cy_id = request.args.get("calendar_year", "").strip()
+    selected_exp_type_id = request.args.get("expense_type_id", "").strip()
     status_filter = request.args.get("status", "").strip()
     category_filter = request.args.get("category", "").strip()
     search_q = request.args.get("q", "").strip()
@@ -182,6 +194,8 @@ def export_report(report_type):
         search_q=search_q,
         page=1,
         per_page=10000,
+        calendar_year_id=selected_cy_id,
+        expense_type_id=selected_exp_type_id,
     )
 
     title = REPORT_CONFIGS[report_type]["title"]
@@ -192,14 +206,14 @@ def export_report(report_type):
     try:
         if fmt == "excel":
             output = _generate_excel(title, headers, data)
-            filename = f"ebt_{report_type}_report_{timestamp}.xlsx"
+            filename = f"hrms360_{report_type}_report_{timestamp}.xlsx"
             return send_file(
                 io.BytesIO(output), as_attachment=True, download_name=filename,
                 mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             )
         else:
             output = _generate_pdf(title, headers, data)
-            filename = f"ebt_{report_type}_report_{timestamp}.pdf"
+            filename = f"hrms360_{report_type}_report_{timestamp}.pdf"
             return send_file(
                 io.BytesIO(output), as_attachment=True, download_name=filename,
                 mimetype="application/pdf"
@@ -211,10 +225,10 @@ def export_report(report_type):
 
 # ── Report Data Builders ───────────────────────────────────────────────────────
 
-def _fetch_report_data(report_type, from_date, to_date, target_date, employee_id, dept_id, status, category, search_q, page, per_page):
+def _fetch_report_data(report_type, from_date, to_date, target_date, employee_id, dept_id, status, category, search_q, page, per_page, calendar_year_id="", expense_type_id=""):
     """Executes filtered queries and prepares tabular rows and export records."""
     if report_type == "expense":
-        return _build_expense_report(from_date, to_date, employee_id, dept_id, status, category, search_q, page, per_page)
+        return _build_expense_report(from_date, to_date, employee_id, dept_id, status, category, search_q, page, per_page, calendar_year_id=calendar_year_id, expense_type_id=expense_type_id)
     elif report_type == "user":
         return _build_user_report(status, search_q, page, per_page)
     elif report_type == "employee":
@@ -231,29 +245,58 @@ def _fetch_report_data(report_type, from_date, to_date, target_date, employee_id
         return {"headers": [], "rows": [], "export_data": [], "total_count": 0, "summary_stats": {}, "total_pages": 1, "has_next": False, "has_prev": False}
 
 
-def _build_expense_report(from_date, to_date, employee_id, dept_id, status, category, search_q, page, per_page):
+def _build_expense_report(from_date, to_date, employee_id, dept_id, status, category, search_q, page, per_page, calendar_year_id="", expense_type_id=""):
     query = Expense.query.join(Employee, Expense.employee_id == Employee.id)
 
-    if not current_user.is_admin and current_user.employee:
-        query = query.filter(Expense.employee_id == current_user.employee.id)
-    elif employee_id and current_user.is_admin:
+    if not current_user.is_hr_or_admin:
+        if current_user.is_supervisor and current_user.employee:
+            sup_emp = current_user.employee
+            team_ids = [e.id for e in Employee.query.filter_by(manager_id=sup_emp.id).all()]
+            if not team_ids and sup_emp.department_id:
+                team_ids = [e.id for e in Employee.query.filter_by(department_id=sup_emp.department_id).all()]
+            team_ids = sorted(set(team_ids + [sup_emp.id]))
+            if employee_id and int(employee_id) in team_ids:
+                query = query.filter(Expense.employee_id == int(employee_id))
+            else:
+                query = query.filter(Expense.employee_id.in_(team_ids))
+        elif current_user.employee:
+            query = query.filter(Expense.employee_id == current_user.employee.id)
+    elif employee_id and current_user.is_hr_or_admin:
         query = query.filter(Expense.employee_id == int(employee_id))
 
-    if dept_id and current_user.is_admin:
+    if dept_id and current_user.is_hr_or_admin:
         query = query.filter(Employee.department_id == int(dept_id))
+
+    if calendar_year_id:
+        try:
+            query = query.filter(Expense.calendar_year_id == int(calendar_year_id))
+        except (ValueError, TypeError):
+            pass
+    if expense_type_id:
+        try:
+            query = query.filter(Expense.expense_type_id == int(expense_type_id))
+        except (ValueError, TypeError):
+            pass
 
     if from_date:
         query = query.filter(Expense.expense_date >= from_date)
     if to_date:
         query = query.filter(Expense.expense_date <= to_date)
     if status:
-        query = query.filter(Expense.status == status)
+        for st in ExpenseStatus:
+            if st.value == status:
+                query = query.filter(Expense.status == st)
+                break
     if category:
-        query = query.filter(Expense.category == category)
+        for ct in ExpenseCategory:
+            if ct.value == category:
+                query = query.filter(Expense.category == ct)
+                break
     if search_q:
         query = query.filter(
             sa.or_(
                 Expense.expense_number.ilike(f"%{search_q}%"),
+                Expense.expense_name.ilike(f"%{search_q}%"),
                 Expense.merchant.ilike(f"%{search_q}%"),
                 Expense.description.ilike(f"%{search_q}%"),
                 Employee.full_name.ilike(f"%{search_q}%"),
@@ -264,30 +307,35 @@ def _build_expense_report(from_date, to_date, employee_id, dept_id, status, cate
     total_count = query.count()
     all_matched = query.all()
     total_amount = sum(e.amount for e in all_matched)
-    approved_amount = sum(e.amount for e in all_matched if e.status in [ExpenseStatus.APPROVED, ExpenseStatus.REIMBURSED])
+    approved_amount = sum(
+        (e.approved_amount if e.approved_amount is not None else e.amount)
+        for e in all_matched if e.status in [ExpenseStatus.APPROVED, ExpenseStatus.REIMBURSED]
+    )
 
     pagination = query.order_by(Expense.expense_date.desc(), Expense.id.desc()).paginate(page=page, per_page=per_page, error_out=False)
     records = pagination.items
 
-    headers = ["Expense Ref", "Employee", "Department", "Category", "Merchant", "Amount (INR)", "Expense Date", "Status"]
+    headers = ["Expense ID", "Expense Name", "Employee", "Department", "Expense Type", "Expense Date", "Requested (INR)", "Approved (INR)", "Status"]
     rows = []
     export_data = []
 
     for r in records:
         emp_name = r.employee.full_name if r.employee else "—"
         dept_name = r.employee.department.name if (r.employee and r.employee.department) else "—"
-        cat_str = r.category.value.replace("_", " ").title() if hasattr(r.category, "value") else str(r.category)
+        type_str = r.display_type
         status_str = r.status.value.title() if hasattr(r.status, "value") else str(r.status)
+        app_amt_str = f"₹ {r.approved_amount:,.2f}" if r.approved_amount is not None else "—"
 
         rows.append({
             "cols": [
                 r.expense_number,
+                r.display_name,
                 f"{emp_name} ({r.employee.employee_id})" if r.employee else "—",
                 dept_name,
-                cat_str,
-                r.merchant or "—",
-                f"₹ {r.amount:,.2f}",
+                type_str,
                 format_local_date(r.expense_date),
+                f"₹ {r.amount:,.2f}",
+                app_amt_str,
                 status_str,
             ],
             "status": status_str,
@@ -296,16 +344,18 @@ def _build_expense_report(from_date, to_date, employee_id, dept_id, status, cate
     for r in all_matched:
         emp_name = r.employee.full_name if r.employee else "—"
         dept_name = r.employee.department.name if (r.employee and r.employee.department) else "—"
-        cat_str = r.category.value.replace("_", " ").title() if hasattr(r.category, "value") else str(r.category)
+        type_str = r.display_type
         status_str = r.status.value.title() if hasattr(r.status, "value") else str(r.status)
+        app_amt_export = f"{r.approved_amount:.2f}" if r.approved_amount is not None else ""
         export_data.append([
             r.expense_number,
+            r.display_name,
             f"{emp_name} ({r.employee.employee_id})" if r.employee else "—",
             dept_name,
-            cat_str,
-            r.merchant or "—",
-            f"{r.amount:.2f}",
+            type_str,
             str(r.expense_date),
+            f"{r.amount:.2f}",
+            app_amt_export,
             status_str,
         ])
 
@@ -999,7 +1049,7 @@ def _generate_pdf(title, headers, data):
     )))
     # Subtitle
     elements.append(Paragraph(
-        f"Employee Break Tracking & Availability Prediction System &bull; Generated: {datetime.now().strftime('%d %b %Y, %I:%M %p')}",
+        f"HRMS360 — Human Resource Management System &bull; Generated: {datetime.now().strftime('%d %b %Y, %I:%M %p')}",
         ParagraphStyle("ReportSub", parent=styles["Normal"], fontSize=8, textColor=colors.HexColor("#64748B"), spaceAfter=10)
     ))
 

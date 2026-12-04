@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Notifications | HRMS360{% endblock %}
+{% block topbar_title %}Notification Center{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <i data-lucide="home" style="width:13px;height:13px;"></i>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">Notifications</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="bell" style="color:var(--blue);"></i> <span>Notification Center</span></h1>
+    <p>Real-time alerts across expenses, onboarding, attendance, breaks, and system updates.</p>
+  </div>
+  {% if unread_count > 0 %}
+  <form method="POST" action="{{ url_for('notifications.mark_all_read') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+    <button type="submit" class="btn btn-primary">Mark All as Read ({{ unread_count }})</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card" style="margin-bottom:1rem;">
+  <div class="card-body" style="padding:0.9rem 1.25rem;display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;justify-content:space-between;">
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+      <a href="{{ url_for('notifications.index') }}" class="btn btn-sm {{ 'btn-primary' if not status_filter else 'btn-outline-navy' }}">All</a>
+      <a href="{{ url_for('notifications.index', status='unread', category=cat_filter) }}" class="btn btn-sm {{ 'btn-primary' if status_filter == 'unread' else 'btn-outline-navy' }}">Unread ({{ unread_count }})</a>
+      <a href="{{ url_for('notifications.index', status='read', category=cat_filter) }}" class="btn btn-sm {{ 'btn-primary' if status_filter == 'read' else 'btn-outline-navy' }}">Read</a>
+    </div>
+    <form method="GET" action="{{ url_for('notifications.index') }}" style="display:flex;gap:0.5rem;align-items:center;">
+      <input type="hidden" name="status" value="{{ status_filter }}"/>
+      <select name="category" class="form-control" style="height:34px;font-size:0.82rem;" onchange="this.form.submit()">
+        <option value="">All Categories</option>
+        {% for c in ['expense','onboarding','break','attendance','leave','system'] %}
+        <option value="{{ c }}" {% if cat_filter == c %}selected{% endif %}>{{ c|title }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body" style="padding:0;">
+    {% for n in notifications %}
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;padding:1rem 1.25rem;border-bottom:1px solid #F1F5F9;background:{{ '#F0F9FF' if not n.is_read else '#FFFFFF' }};">
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.25rem;flex-wrap:wrap;">
+          <span class="badge badge-{{ 'info' if not n.is_read else 'secondary' }}">{{ n.category|title }}</span>
+          <strong style="color:#0F172A;font-size:0.92rem;">{{ n.title }}</strong>
+          {% if not n.is_read %}
+          <span style="width:8px;height:8px;border-radius:50%;background:#2563EB;display:inline-block;"></span>
+          {% endif %}
+        </div>
+        <div style="font-size:0.84rem;color:#475569;">{{ n.message }}</div>
+        <div style="font-size:0.75rem;color:#94A3B8;margin-top:0.35rem;">{{ n.created_at.strftime('%d %b %Y, %I:%M %p') if n.created_at else '' }}</div>
+      </div>
+      <div style="display:flex;gap:0.45rem;align-items:center;flex-shrink:0;">
+        {% if n.link_url %}
+        <a href="{{ n.link_url }}" class="btn btn-sm btn-outline-navy">View</a>
+        {% endif %}
+        {% if not n.is_read %}
+        <form method="POST" action="{{ url_for('notifications.mark_read', notif_id=n.id) }}" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+          <button type="submit" class="btn btn-sm btn-primary">Mark Read</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div style="padding:3rem;text-align:center;color:var(--text-muted);">
+      No notifications yet. Activity alerts will appear here automatically.
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Create Offer Letter | HRMS360{% endblock %}
+{% block topbar_title %}Create Offer Letter{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <a href="{{ url_for('offer_letters.index') }}">Offer Letters</a>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">Create</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="file-plus-2" style="color:var(--blue);"></i> <span>Issue Offer Letter</span></h1>
+    <p>Create and issue an official employment offer letter to a workforce member.</p>
+  </div>
+  <a href="{{ url_for('offer_letters.index') }}" class="btn btn-outline-navy">Back to Offer Letters</a>
+</div>
+
+<div class="card" style="max-width:760px;">
+  <div class="card-header"><h3>Offer Letter Details</h3></div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('offer_letters.create') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Employee <span class="req">*</span></label>
+          <select name="employee_id" class="form-control searchable-select" required>
+            <option value="">-- Select Employee --</option>
+            {% for emp in employees %}
+            <option value="{{ emp.id }}">{{ emp.full_name }} ({{ emp.employee_id }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Offer Title <span class="req">*</span></label>
+          <input type="text" name="title" class="form-control" required placeholder="e.g., Full-Time Offer — Senior Engineer"/>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Position / Role <span class="req">*</span></label>
+          <input type="text" name="position" class="form-control" required placeholder="e.g., Senior Software Engineer"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Department</label>
+          <input type="text" name="department_name" class="form-control" placeholder="e.g., Engineering"/>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Joining Date</label>
+          <input type="date" name="joining_date" class="form-control"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Annual CTC (INR)</label>
+          <input type="number" name="ctc_amount" class="form-control" step="100" min="0" placeholder="e.g., 1200000"/>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Upload Offer Document (PDF, DOC, DOCX, PNG, JPG — max 5 MB)</label>
+        <input type="file" name="document" class="form-control" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"/>
+      </div>
+
+      <div style="display:flex;gap:0.75rem;justify-content:flex-end;margin-top:1rem;">
+        <a href="{{ url_for('offer_letters.index') }}" class="btn btn-outline-navy">Cancel</a>
+        <button type="submit" class="btn btn-primary">Issue Offer Letter</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

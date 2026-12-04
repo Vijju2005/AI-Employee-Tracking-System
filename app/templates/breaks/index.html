@@ -11,10 +11,13 @@
     </h1>
     <p>Monitor intervals, categorized pauses (Lunch, Tea, Coffee, Personal), and duration adherence.</p>
   </div>
-  <a href="{{ url_for('reports.index') }}" class="btn btn-outline">
-    <i data-lucide="file-spreadsheet"></i>
-    <span>Export Break Data</span>
-  </a>
+  <div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;">
+    {% include "breaks/_break_lunch_controls.html" %}
+    <a href="{{ url_for('reports.index') }}" class="btn btn-outline">
+      <i data-lucide="file-spreadsheet"></i>
+      <span>Export Break Data</span>
+    </a>
+  </div>
 </div>
 
 <!-- Filters Toolbar -->
@@ -61,6 +64,7 @@
           <th>Date</th>
           {% if current_user.is_admin %}<th>Employee</th>{% endif %}
           <th>Category</th>
+          <th>Description</th>
           <th>Start Time</th>
           <th>End Time</th>
           <th>Duration</th>
@@ -86,6 +90,7 @@
               <span>{{ b.category.value }}</span>
             </span>
           </td>
+          <td style="max-width:220px;font-size:0.82rem;color:var(--text-sec);">{{ b.description or '—' }}</td>
           <td>
             <span class="badge badge-secondary" style="font-variant-numeric:tabular-nums;">
               {{ b.start_time|local_time }}

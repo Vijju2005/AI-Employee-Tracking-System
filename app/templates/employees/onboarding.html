@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Employee Onboarding — {{ employee.full_name }} | HRMS360{% endblock %}
+{% block topbar_title %}Employee Onboarding &amp; Profile Completion{% endblock %}
+
+{% block content %}
+<div class="reports-container" style="max-width:1240px;margin:0 auto;padding-bottom:3rem;">
+
+  <!-- Onboarding Hero Banner -->
+  <div style="background:linear-gradient(135deg, #0A1628 0%, #1E3A8A 100%);border-radius:16px;padding:1.65rem 2rem;color:#FFFFFF;margin-bottom:1.5rem;box-shadow:0 10px 25px rgba(10,22,40,0.22);">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1.25rem;">
+      <div style="display:flex;align-items:center;gap:1.25rem;">
+        <div style="width:68px;height:68px;border-radius:18px;background:linear-gradient(135deg, #1E50D4 0%, #00C4D8 100%);color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:1.75rem;font-weight:800;">
+          {{ employee.full_name[0].upper() }}
+        </div>
+        <div>
+          <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
+            <h1 style="margin:0;font-size:1.5rem;font-weight:800;color:#FFFFFF;">Onboarding: {{ employee.full_name }}</h1>
+            <span style="background:rgba(0,196,216,0.2);color:#00C4D8;border:1px solid rgba(0,196,216,0.4);padding:0.2rem 0.65rem;border-radius:999px;font-size:0.75rem;font-weight:700;">{{ employee.employee_id }}</span>
+          </div>
+          <p style="margin:0.35rem 0 0;font-size:0.88rem;color:#CBD5E1;">
+            {{ employee.company_name or 'HRMS360' }} &bull; {{ employee.designation or 'Associate' }} &bull; {{ employee.department.name if employee.department else 'General' }} &bull; {{ employee.location or profile.work_location or 'Bengaluru' }}
+          </p>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+        <a href="{{ url_for('employees.view_employee', emp_id=employee.id) }}" class="btn btn-outline" style="background:rgba(255,255,255,0.1);color:#FFFFFF;border-color:rgba(255,255,255,0.25);">
+          <i data-lucide="user"></i>
+          <span>Full Profile View</span>
+        </a>
+        <a href="{{ url_for('employees.list_employees') }}" class="btn btn-primary" style="background:#00C4D8;border-color:#00C4D8;color:#0A1628;font-weight:700;">
+          <i data-lucide="check-circle-2"></i>
+          <span>Finish &amp; Go to Directory</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Profile Completion Bar -->
+    <div style="margin-top:1.35rem;padding-top:1.1rem;border-top:1px solid rgba(255,255,255,0.12);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.45rem;">
+        <span style="font-size:0.8rem;font-weight:700;color:#E2E8F0;">
+          Profile Completion Status ({{ completion_info.completed_count }} of {{ completion_info.total_sections }} sections complete)
+        </span>
+        <span style="font-size:0.9rem;font-weight:800;color:#00C4D8;">{{ completion_info.percentage }}%</span>
+      </div>
+      <div style="width:100%;height:10px;background:rgba(255,255,255,0.14);border-radius:999px;overflow:hidden;">
+        <div style="width:{{ completion_info.percentage }}%;height:100%;background:linear-gradient(90deg, #00C4D8, #38BDF8);border-radius:999px;transition:width 0.3s ease;"></div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-top:0.85rem;">
+        {% for sec in completion_info.sections %}
+        <button type="button" onclick="switchOnboardTab('{{ sec.key }}')"
+                style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.25rem 0.65rem;border-radius:999px;font-size:0.74rem;font-weight:700;cursor:pointer;border:1px solid {{ 'rgba(16,185,129,0.5)' if sec.completed else 'rgba(255,255,255,0.2)' }};background:{{ 'rgba(16,185,129,0.18)' if sec.completed else 'rgba(255,255,255,0.08)' }};color:#FFFFFF;">
+          <i data-lucide="{{ 'check-circle-2' if sec.completed else 'circle-dashed' }}" style="width:13px;height:13px;color:{{ '#34D399' if sec.completed else '#94A3B8' }};"></i>
+          <span>{{ sec.label }}</span>
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- 10-Section Navigation Tabs -->
+  <div style="display:flex;gap:0.45rem;border-bottom:2px solid #E2E8F0;margin-bottom:1.5rem;overflow-x:auto;padding-bottom:0.35rem;">
+    {% for sec in completion_info.sections %}
+    <button type="button" class="tab-btn {% if active_tab == sec.key %}active{% endif %}" onclick="switchOnboardTab('{{ sec.key }}')" id="ob-btn-{{ sec.key }}">
+      <span>{{ sec.label }}</span>
+    </button>
+    {% endfor %}
+  </div>
+
+  {% include "employees/_profile_10_sections.html" with context %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function switchOnboardTab(tabId) {
+  document.querySelectorAll('.profile-tab-content').forEach(el => el.style.display = 'none');
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+  const target = document.getElementById('tab-content-' + tabId);
+  if (target) target.style.display = 'block';
+  const btn = document.getElementById('ob-btn-' + tabId) || document.getElementById('tab-btn-' + tabId);
+  if (btn) btn.classList.add('active');
+}
+document.addEventListener('DOMContentLoaded', () => {
+  switchOnboardTab('{{ active_tab or "personal" }}');
+});
+</script>
+{% endblock %}

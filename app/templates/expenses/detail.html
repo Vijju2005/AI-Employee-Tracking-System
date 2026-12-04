@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}{{ exp.expense_number }} | Expense Detail{% endblock %}
+{% block topbar_title %}Expense Detail: {{ exp.expense_number }}{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <a href="{{ url_for('expenses.index') }}">Expenses</a>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">{{ exp.expense_number }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1>{{ exp.display_name }} <span class="badge badge-{{ 'success' if exp.status.value in ['approved','reimbursed'] else ('danger' if exp.status.value == 'rejected' else 'warning') }}">{{ exp.status.value|title }}</span></h1>
+    <p>Expense ID: <strong>{{ exp.expense_number }}</strong> &bull; Submitted by {{ exp.employee.full_name if exp.employee else '—' }}</p>
+  </div>
+  <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+    {% if exp.receipt_path %}
+    <a href="{{ url_for('expenses.download_receipt', exp_id=exp.id) }}" class="btn btn-outline-navy">Download Receipt ({{ exp.receipt_filename or 'Receipt' }})</a>
+    {% endif %}
+    <a href="{{ url_for('expenses.index') }}" class="btn btn-outline-navy">Back to Expenses</a>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.25rem;margin-bottom:1.25rem;">
+  <div class="card">
+    <div class="card-header"><h3>Claim Summary</h3></div>
+    <div class="card-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;font-size:0.88rem;">
+        <div><div style="color:var(--text-muted);font-size:0.75rem;">EXPENSE TYPE</div><strong>{{ exp.display_type }}</strong></div>
+        <div><div style="color:var(--text-muted);font-size:0.75rem;">CALENDAR YEAR</div><strong>{{ exp.calendar_year.name if exp.calendar_year else '—' }}</strong></div>
+        <div><div style="color:var(--text-muted);font-size:0.75rem;">EXPENSE DATE</div><strong>{{ exp.expense_date.strftime('%d %b %Y') if exp.expense_date else '—' }}</strong></div>
+        <div><div style="color:var(--text-muted);font-size:0.75rem;">MERCHANT</div><strong>{{ exp.merchant or '—' }}</strong></div>
+        <div><div style="color:var(--text-muted);font-size:0.75rem;">ACTUAL AMOUNT</div><strong>&#8377;{{ '%.2f'|format(exp.amount or 0) }}</strong></div>
+        <div><div style="color:var(--text-muted);font-size:0.75rem;">APPROVED AMOUNT</div><strong style="color:#059669;">{{ '₹%.2f'|format(exp.approved_amount) if exp.approved_amount is not none else 'Pending Review' }}</strong></div>
+      </div>
+      {% if exp.description %}
+      <div style="margin-top:1rem;padding-top:0.85rem;border-top:1px solid #E2E8F0;font-size:0.86rem;">
+        <strong>Description:</strong> {{ exp.description }}
+      </div>
+      {% endif %}
+      {% if exp.rejection_reason %}
+      <div style="margin-top:0.85rem;padding:0.75rem;background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;color:#991B1B;font-size:0.84rem;">
+        <strong>Rejection Reason:</strong> {{ exp.rejection_reason }}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if can_review and exp.status.value == 'pending' %}
+  <div class="card">
+    <div class="card-header"><h3>Reviewer Decision</h3></div>
+    <div class="card-body" style="display:flex;flex-direction:column;gap:1rem;">
+      <form method="POST" action="{{ url_for('expenses.approve_expense', exp_id=exp.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="next" value="{{ url_for('expenses.detail', exp_id=exp.id) }}"/>
+        <div class="form-group">
+          <label class="form-label">Approved Amount (INR)</label>
+          <input type="number" name="approved_amount" step="0.01" min="1" value="{{ '%.2f'|format(exp.amount or 0) }}" class="form-control" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Approval Notes</label>
+          <input type="text" name="approval_notes" class="form-control" placeholder="Optional approval remarks..."/>
+        </div>
+        <button type="submit" class="btn btn-success w-100">Approve Expense</button>
+      </form>
+      <hr style="margin:0;border-color:#E2E8F0;"/>
+      <form method="POST" action="{{ url_for('expenses.reject_expense', exp_id=exp.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="next" value="{{ url_for('expenses.detail', exp_id=exp.id) }}"/>
+        <div class="form-group">
+          <label class="form-label">Rejection Reason <span class="req">*</span></label>
+          <input type="text" name="rejection_reason" class="form-control" required placeholder="State clear reason for rejection..."/>
+        </div>
+        <button type="submit" class="btn btn-danger w-100">Reject Expense</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header"><h3>Approval &amp; Audit History</h3></div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Transition</th><th>Approved Amt</th><th>Remarks</th></tr></thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td>{{ log.created_at.strftime('%d %b %Y, %I:%M %p') }}</td>
+          <td>{{ log.actor.username if log.actor else 'System' }}</td>
+          <td><span class="badge badge-info">{{ log.action|title }}</span></td>
+          <td>{{ log.previous_status or 'new' }} &rarr; {{ log.new_status }}</td>
+          <td>{{ '₹%.2f'|format(log.approved_amount) if log.approved_amount is not none else '—' }}</td>
+          <td>{{ log.remarks or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No audit events recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

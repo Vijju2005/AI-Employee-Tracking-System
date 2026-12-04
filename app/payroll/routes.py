@@ -31,7 +31,7 @@ payroll_bp = Blueprint("payroll", __name__, url_prefix="/payroll")
 def admin_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        if not current_user.is_authenticated or not current_user.is_admin:
+        if not current_user.is_authenticated or not current_user.is_hr_or_admin:
             abort(403)
         return f(*args, **kwargs)
     return decorated
@@ -575,7 +575,7 @@ def download_payslip_pdf(payslip_id):
             abort(403)
 
     employee = payslip.employee
-    company = employee.company_name if employee and employee.company_name else "EBT Enterprise System"
+    company = employee.company_name if employee and employee.company_name else "HRMS360 Enterprise"
     pdf_bytes = generate_payslip_pdf(payslip, employee, company_name=company)
 
     filename = f"Payslip_{employee.employee_id}_{payslip.month_code}.pdf"

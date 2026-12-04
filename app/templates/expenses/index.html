@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Expenses | HRMS360{% endblock %}
+{% block topbar_title %}Expense Management{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <i data-lucide="home" style="width:13px;height:13px;"></i>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">Expenses</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="receipt" style="color:var(--blue);"></i> <span>Expense Claims &amp; Reimbursements</span></h1>
+    <p>Submit, track, and audit employee expenses with receipt verification and approval status.</p>
+  </div>
+  <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+    <a href="{{ url_for('expenses.dashboard') }}" class="btn btn-outline-navy">
+      <i data-lucide="bar-chart-3"></i><span>Expense Dashboard</span>
+    </a>
+    {% if current_user.is_supervisor_or_above %}
+    <a href="{{ url_for('expenses.approvals_queue') }}" class="btn btn-outline-navy">
+      <i data-lucide="check-square"></i><span>Approvals Queue</span>
+    </a>
+    {% endif %}
+    <a href="{{ url_for('expenses.submit_expense') }}" class="btn btn-primary">
+      <i data-lucide="plus"></i><span>Submit Expense</span>
+    </a>
+  </div>
+</div>
+
+<!-- Filters Card -->
+<div class="card" style="margin-bottom:1.25rem;">
+  <div class="card-body" style="padding:1rem 1.25rem;">
+    <form method="GET" action="{{ url_for('expenses.index') }}" style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:flex-end;">
+      <div style="flex:1;min-width:190px;">
+        <label style="font-size:0.74rem;font-weight:700;color:#64748B;text-transform:uppercase;display:block;margin-bottom:0.3rem;">Search</label>
+        <input type="text" name="q" class="form-control" placeholder="ID, expense name, merchant, employee..." value="{{ request.args.get('q','') }}"/>
+      </div>
+      <div style="min-width:150px;">
+        <label style="font-size:0.74rem;font-weight:700;color:#64748B;text-transform:uppercase;display:block;margin-bottom:0.3rem;">Calendar Year</label>
+        <select name="calendar_year" class="form-control searchable-select">
+          <option value="">All Years</option>
+          {% for cy in calendar_years %}
+          <option value="{{ cy.id }}" {% if request.args.get('calendar_year')|string == cy.id|string %}selected{% endif %}>{{ cy.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="min-width:165px;">
+        <label style="font-size:0.74rem;font-weight:700;color:#64748B;text-transform:uppercase;display:block;margin-bottom:0.3rem;">Expense Type</label>
+        <select name="expense_type_id" class="form-control searchable-select">
+          <option value="">All Types</option>
+          {% for et in expense_types %}
+          <option value="{{ et.id }}" {% if request.args.get('expense_type_id')|string == et.id|string %}selected{% endif %}>{{ et.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="min-width:140px;">
+        <label style="font-size:0.74rem;font-weight:700;color:#64748B;text-transform:uppercase;display:block;margin-bottom:0.3rem;">Status</label>
+        <select name="status" class="form-control">
+          <option value="">All Statuses</option>
+          {% for s in ['pending','approved','rejected','reimbursed'] %}
+          <option value="{{ s }}" {% if request.args.get('status') == s %}selected{% endif %}>{{ s|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% if current_user.is_supervisor_or_above %}
+      <div style="min-width:170px;">
+        <label style="font-size:0.74rem;font-weight:700;color:#64748B;text-transform:uppercase;display:block;margin-bottom:0.3rem;">Employee</label>
+        <select name="employee_id" class="form-control searchable-select">
+          <option value="">All Employees</option>
+          {% for emp in employees %}
+          <option value="{{ emp.id }}" {% if request.args.get('employee_id')|string == emp.id|string %}selected{% endif %}>{{ emp.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div style="display:flex;gap:0.5rem;">
+        <button type="submit" class="btn btn-primary">Filter</button>
+        <a href="{{ url_for('expenses.index') }}" class="btn btn-outline-navy">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 8-Column Enterprise Expense Table -->
+<div class="card">
+  <div class="card-header">
+    <h3><i data-lucide="list"></i> <span>Expense Records</span></h3>
+    <span class="badge badge-info">{{ expenses|length }} Records</span>
+  </div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Expense ID</th>
+          <th>Expense Name</th>
+          <th>Expense Type</th>
+          <th>Date</th>
+          <th>Actual Amount</th>
+          <th>Approved Amount</th>
+          <th>Status</th>
+          <th style="text-align:center;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for exp in expenses %}
+        <tr>
+          <td><strong>{{ exp.expense_number }}</strong></td>
+          <td>
+            <div style="font-weight:600;color:var(--navy);">{{ exp.display_name }}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted);">{{ exp.employee.full_name if exp.employee else '' }}{% if exp.merchant %} &bull; {{ exp.merchant }}{% endif %}</div>
+          </td>
+          <td>{{ exp.display_type }}</td>
+          <td>{{ exp.expense_date.strftime('%d %b %Y') if exp.expense_date else '—' }}</td>
+          <td>&#8377;{{ '%.2f'|format(exp.amount or 0) }}</td>
+          <td>
+            {% if exp.approved_amount is not none %}
+              <strong style="color:#059669;">&#8377;{{ '%.2f'|format(exp.approved_amount) }}</strong>
+            {% else %}
+              <span style="color:#94A3B8;">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if exp.status.value == 'approved' or exp.status.value == 'reimbursed' %}
+              <span class="badge badge-success">{{ exp.status.value|title }}</span>
+            {% elif exp.status.value == 'rejected' %}
+              <span class="badge badge-danger">Rejected</span>
+            {% else %}
+              <span class="badge badge-warning">Pending</span>
+            {% endif %}
+          </td>
+          <td style="text-align:center;">
+            <div style="display:inline-flex;gap:0.35rem;flex-wrap:wrap;justify-content:center;">
+              <a href="{{ url_for('expenses.detail', exp_id=exp.id) }}" class="btn btn-sm btn-outline-navy" title="View Details">View</a>
+              {% if exp.receipt_path %}
+              <a href="{{ url_for('expenses.download_receipt', exp_id=exp.id) }}" class="btn btn-sm btn-outline-navy" title="Download Receipt">Receipt</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" style="text-align:center;padding:2.5rem;color:var(--text-muted);">
+            No expense records found. Click <strong>Submit Expense</strong> to create a claim.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

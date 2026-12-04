@@ -43,7 +43,23 @@ def index():
         query = query.filter(Break.category == category_filter)
 
     breaks = query.order_by(Break.start_time.desc()).limit(200).all()
-    return render_template("breaks/index.html", breaks=breaks)
+
+    attendance = None
+    active_break = None
+    if current_user.employee:
+        today = local_today()
+        attendance = Attendance.query.filter_by(employee_id=current_user.employee.id, check_out=None).order_by(Attendance.created_at.desc()).first()
+        if not attendance:
+            attendance = Attendance.query.filter_by(employee_id=current_user.employee.id, date=today).first()
+        if attendance:
+            active_break = Break.query.filter_by(attendance_id=attendance.id, end_time=None).first()
+
+    return render_template(
+        "breaks/index.html",
+        breaks=breaks,
+        attendance=attendance,
+        active_break=active_break,
+    )
 
 
 @breaks_bp.route("/start", methods=["POST"])
@@ -76,15 +92,40 @@ def start():
     except ValueError:
         cat = BreakCategory.OTHER
 
+    description = (request.form.get("description") or "").strip()[:500] or None
+
     now = utc_now()
     brk = Break(
         attendance_id=attendance.id,
         employee_id=employee.id,
         category=cat,
         start_time=now,
+        description=description,
     )
     db.session.add(brk)
     db.session.commit()
+    try:
+        from app.notifications.service import create_notification, notify_roles
+        create_notification(
+            user_id=current_user.id,
+            title=f"{cat.value} Started",
+            message=f"You started a {cat.value.lower()} break." + (f" Note: {description}" if description else ""),
+            category="break",
+            link_url=url_for("breaks.index"),
+            dedup_key=f"brk_start_{brk.id}",
+        )
+        if description:
+            notify_roles(
+                [UserRole.ADMIN, UserRole.SUPERADMIN],
+                title=f"{employee.full_name} — {cat.value} Note",
+                message=f"{employee.full_name} started {cat.value}: {description}",
+                category="break",
+                link_url=url_for("breaks.index"),
+                dedup_prefix=f"brk_adm_{brk.id}",
+                exclude_user_id=current_user.id,
+            )
+    except Exception:
+        pass
     flash(f"{cat.value} break started.", "success")
     return redirect(url_for("dashboard.employee_dashboard"))
 
@@ -113,5 +154,17 @@ def end(break_id):
     db.session.commit()
 
     duration_str = format_mins(brk.duration_minutes)
+    try:
+        from app.notifications.service import create_notification
+        create_notification(
+            user_id=current_user.id,
+            title=f"{brk.category.value} Ended",
+            message=f"Completed {brk.category.value.lower()} break ({duration_str}).",
+            category="break",
+            link_url=url_for("breaks.index"),
+            dedup_key=f"brk_end_{brk.id}",
+        )
+    except Exception:
+        pass
     flash(f"{brk.category.value} break ended. Actual duration: {duration_str}.", "success")
     return redirect(url_for("dashboard.employee_dashboard"))

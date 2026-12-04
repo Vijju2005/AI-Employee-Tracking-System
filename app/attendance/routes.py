@@ -275,6 +275,18 @@ def checkin():
     )
     db.session.add(attendance)
     db.session.commit()
+    try:
+        from app.notifications.service import create_notification
+        create_notification(
+            user_id=current_user.id,
+            title="Checked In",
+            message=f"Daily attendance checked in for {today.strftime('%d %b %Y')}.",
+            category="attendance",
+            link_url=url_for("attendance.index"),
+            dedup_key=f"att_in_{attendance.id}",
+        )
+    except Exception:
+        pass
     flash("Checked in successfully!", "success")
     return redirect(url_for("dashboard.employee_dashboard"))
 
@@ -313,6 +325,18 @@ def checkout():
 
     net_str = format_hours_mins(attendance.net_working_minutes)
     total_str = format_hours_mins(attendance.total_duration_minutes)
+    try:
+        from app.notifications.service import create_notification
+        create_notification(
+            user_id=current_user.id,
+            title="Checked Out",
+            message=f"Checked out cleanly. Net working time: {net_str}.",
+            category="attendance",
+            link_url=url_for("attendance.index"),
+            dedup_key=f"att_out_{attendance.id}",
+        )
+    except Exception:
+        pass
     flash(f"Checked out successfully! Total: {total_str}, Net Working Time: {net_str}.", "success")
     return redirect(url_for("dashboard.employee_dashboard"))
 

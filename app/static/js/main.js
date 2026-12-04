@@ -132,17 +132,94 @@ if (clockEl) {
 
 // ── Notification Dropdown ──────────────────────────────────
 (function() {
+  const container = document.getElementById('notifContainer');
   const btn  = document.getElementById('notifBtn');
   const drop = document.getElementById('notifDropdown');
-  if (!btn || !drop) return;
+  const listEl = document.getElementById('notifDropdownList');
+  const badgeEl = document.getElementById('notifUnreadBadge');
+  const markAllBtn = document.getElementById('notifMarkAllBtn');
+  if (!btn || !drop || !container) return;
+
+  const listUrl = container.dataset.listUrl || '/notifications/api/list';
+  const readAllUrl = container.dataset.readAllUrl || '/notifications/read-all';
+  const csrfToken = container.dataset.csrf || '';
+
+  function updateBadge(count) {
+    if (!badgeEl) return;
+    const n = parseInt(count || 0, 10);
+    badgeEl.textContent = String(n);
+    badgeEl.style.display = n > 0 ? 'inline-block' : 'none';
+  }
+
+  function escapeNotifHtml(val) {
+    return String(val || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function loadNotifications() {
+    if (!listEl) return;
+    fetch(listUrl, { credentials: 'same-origin' })
+      .then(r => r.json())
+      .then(data => {
+        updateBadge(data.unread_count);
+        const items = data.items || [];
+        if (items.length === 0) {
+          listEl.innerHTML = '<div style="padding:1.4rem;text-align:center;font-size:0.82rem;color:#64748B;">No notifications yet</div>';
+          return;
+        }
+        listEl.innerHTML = items.map(n => `
+          <div class="notif-item" data-id="${n.id}" data-link="${escapeNotifHtml(n.link_url || '')}"
+               style="padding:0.75rem 1rem;border-bottom:1px solid #F1F5F9;cursor:pointer;background:${n.is_read ? '#FFFFFF' : '#F0F9FF'};">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
+              <strong style="font-size:0.83rem;color:#0F172A;">${escapeNotifHtml(n.title)}</strong>
+              ${n.is_read ? '' : '<span style="width:7px;height:7px;border-radius:50%;background:#2563EB;flex-shrink:0;"></span>'}
+            </div>
+            <div style="font-size:0.78rem;color:#475569;margin-top:0.2rem;">${escapeNotifHtml(n.message)}</div>
+            <div style="font-size:0.7rem;color:#94A3B8;margin-top:0.25rem;">${escapeNotifHtml(n.created_at)}</div>
+          </div>
+        `).join('');
+
+        listEl.querySelectorAll('.notif-item').forEach(el => {
+          el.addEventListener('click', () => {
+            const nid = el.dataset.id;
+            const link = el.dataset.link;
+            fetch(`/notifications/${nid}/read`, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken }
+            }).then(r => r.json()).then(res => {
+              updateBadge(res.unread_count);
+              if (link) window.location.href = link;
+              else loadNotifications();
+            }).catch(() => { if (link) window.location.href = link; });
+          });
+        });
+      })
+      .catch(() => {
+        listEl.innerHTML = '<div style="padding:1.25rem;text-align:center;font-size:0.82rem;color:#64748B;">Unable to load notifications</div>';
+      });
+  }
+
+  if (markAllBtn) {
+    markAllBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      fetch(readAllUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken }
+      }).then(r => r.json()).then(res => {
+        updateBadge(res.unread_count);
+        loadNotifications();
+      });
+    });
+  }
 
   btn.addEventListener('click', e => {
     e.stopPropagation();
     const open = drop.style.display !== 'none';
-    // close profile first
     const pd = document.getElementById('profileDropdown');
     if (pd) pd.style.display = 'none';
     drop.style.display = open ? 'none' : 'block';
+    if (!open) loadNotifications();
   });
   document.addEventListener('click', e => {
     if (!btn.contains(e.target) && !drop.contains(e.target)) drop.style.display = 'none';
@@ -236,6 +313,7 @@ if (typeof Chart !== 'undefined') {
   Chart.defaults.animation = { duration: 500, easing: 'easeInOutQuart' };
 }
 
-// ── Expose global EBT System utilities ───────────────────────
-window.EBTSystem = { confirm: hrmsConfirm, toast: hrmsToast };
-window.EBT = window.EBTSystem;
+// ── Expose global HRMS360 utilities (keep legacy aliases) ──
+window.HRMS360 = { confirm: hrmsConfirm, toast: hrmsToast };
+window.EBTSystem = window.HRMS360;
+window.EBT = window.HRMS360;

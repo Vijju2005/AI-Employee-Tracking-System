@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>{% block title %}Sign In{% endblock %} | EBT System — Employee Break Tracking &amp; Availability Prediction System</title>
-  <meta name="description" content="EBT System — Employee Break Tracking &amp; Availability Prediction System. Smart Workforce Management."/>
+  <title>{% block title %}Sign In{% endblock %} | HRMS360 — Human Resource Management System</title>
+  <meta name="description" content="HRMS360 — Human Resource Management System. Smart Workforce Management."/>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%230A1628'/%3E%3Ccircle cx='18' cy='12' r='5' fill='%2300C4D8'/%3E%3Cpath d='M9 28c0-5 18-5 18 0z' fill='%2338BDF8'/%3E%3C/svg%3E"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800;900&display=swap" rel="stylesheet"/>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}?v=hrms360"/>
   <script src="https://unpkg.com/lucide@latest"></script>
   {% block extra_css %}{% endblock %}
 </head>
@@ -63,8 +64,8 @@
             </svg>
           </div>
           <div class="auth-brand-text">
-            <span class="auth-brand-title">EBT System</span>
-            <span class="auth-brand-subtitle">Employee Break Tracking &amp; Prediction</span>
+            <span class="auth-brand-title">HRMS360</span>
+            <span class="auth-brand-subtitle">Human Resource Management System</span>
           </div>
         </div>
       </header>
@@ -72,10 +73,10 @@
       <!-- Center Hero Content -->
       <div class="auth-hero-content">
         <h2 class="auth-hero-pretitle">Welcome to</h2>
-        <h1 class="auth-hero-maintitle">EBT <span>System</span></h1>
+        <h1 class="auth-hero-maintitle">HRMS<span>360</span></h1>
         <p class="auth-hero-tagline">Streamline. Manage. Empower.</p>
         <p class="auth-hero-description">
-          Employee Break Tracking &amp; Availability Prediction System.<br>
+          Human Resource Management System.<br>
           A smarter, more productive workplace.
         </p>
 
@@ -136,7 +137,7 @@
   <!-- Bottom Page-Wide Footer matching screenshot -->
   <footer class="auth-page-footer">
     <div class="auth-footer-copy">
-      &copy; 2026 EBT System. All rights reserved.
+      &copy; 2026 HRMS360. All rights reserved.
     </div>
     <div class="auth-footer-links">
       <span class="auth-footer-line"></span>
@@ -150,7 +151,7 @@
 
 </div>
 
-<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}?v=hrms360"></script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

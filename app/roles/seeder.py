@@ -38,6 +38,17 @@ DEFAULT_PERMISSIONS = [
     ("Manage Users", "manage_users", "admin", "Manage user credentials and status"),
     ("Manage Roles", "manage_roles", "admin", "Create, edit, and assign roles"),
     ("Manage Permissions", "manage_permissions", "admin", "Configure system permissions"),
+
+    # Expense Management & Approvals
+    ("View Expenses", "view_expenses", "expenses", "View personal expense claims"),
+    ("Submit Expenses", "submit_expenses", "expenses", "Submit new expense reimbursement requests"),
+    ("Approve Expenses", "approve_expenses", "expenses", "Approve or reject team expense claims"),
+    ("Manage Expense Types", "manage_expense_types", "expenses", "Configure organizational expense categories"),
+
+    # Settings & Team Operations
+    ("View Settings", "view_settings", "settings", "Access system configuration settings hub"),
+    ("Manage Departments", "manage_departments", "settings", "Create and manage departments"),
+    ("View Team Roster", "view_team", "employees", "View assigned team members and direct reports"),
 ]
 
 DEFAULT_PACKAGES = [
@@ -84,10 +95,24 @@ def seed_rbac_and_packages(db_session):
 
     db_session.flush()
 
-    # 2. Seed Default Roles
+    # 2. Seed Default Roles (only create missing canonical roles; preserve existing assignments)
     all_perms = db_session.query(Permission).all()
 
-    admin_role = db_session.query(Role).filter_by(name="Administrator").first()
+    superadmin_role = db_session.query(Role).filter(
+        Role.name.in_(["Super Admin", "SuperAdmin", "Super Administrator"])
+    ).first()
+    if not superadmin_role:
+        superadmin_role = Role(
+            name="Super Admin",
+            description="Unrestricted platform-wide tenant, security, and RBAC authority.",
+            is_system=True,
+        )
+        superadmin_role.permissions = all_perms
+        db_session.add(superadmin_role)
+
+    admin_role = db_session.query(Role).filter(
+        Role.name.in_(["Administrator", "Admin"])
+    ).first()
     if not admin_role:
         admin_role = Role(
             name="Administrator",
@@ -97,23 +122,57 @@ def seed_rbac_and_packages(db_session):
         admin_role.permissions = all_perms
         db_session.add(admin_role)
 
-    hr_role = db_session.query(Role).filter_by(name="HR Manager").first()
+    hr_role = db_session.query(Role).filter(
+        Role.name.in_(["HR Manager", "HR"])
+    ).first()
     if not hr_role:
-        hr_perms = [p for p in all_perms if p.module in ["employees", "attendance", "leave", "payroll", "reports"]]
+        hr_perms = [
+            p for p in all_perms
+            if p.module in ["employees", "attendance", "leave", "payroll", "reports", "expenses", "settings"]
+        ]
         hr_role = Role(
             name="HR Manager",
-            description="Manages workforce directory, attendance, leaves, and payroll.",
-            is_system=False,
+            description="Manages workforce directory, onboarding, attendance, leaves, payroll, and expenses.",
+            is_system=True,
         )
         hr_role.permissions = hr_perms
         db_session.add(hr_role)
 
-    employee_role = db_session.query(Role).filter_by(name="Standard Employee").first()
+    supervisor_role = db_session.query(Role).filter(
+        Role.name.in_(["Supervisor / Manager", "Supervisor", "Manager", "Team Lead"])
+    ).first()
+    if not supervisor_role:
+        sup_perms = [
+            p for p in all_perms
+            if p.slug in [
+                "view_employees", "view_team", "view_attendance", "view_breaks",
+                "view_leaves", "approve_leaves", "view_reports",
+                "view_expenses", "submit_expenses", "approve_expenses",
+                "view_ai_predictions",
+            ]
+        ]
+        supervisor_role = Role(
+            name="Supervisor / Manager",
+            description="Manages team roster, approves team leaves and expenses, and monitors attendance.",
+            is_system=True,
+        )
+        supervisor_role.permissions = sup_perms
+        db_session.add(supervisor_role)
+
+    employee_role = db_session.query(Role).filter(
+        Role.name.in_(["Standard Employee", "Employee"])
+    ).first()
     if not employee_role:
-        emp_perms = [p for p in all_perms if p.slug in ["view_attendance", "manage_attendance", "view_breaks", "view_leaves", "view_reports"]]
+        emp_perms = [
+            p for p in all_perms
+            if p.slug in [
+                "view_attendance", "manage_attendance", "view_breaks",
+                "view_leaves", "view_reports", "view_expenses", "submit_expenses",
+            ]
+        ]
         employee_role = Role(
             name="Standard Employee",
-            description="Self-service employee portal: check-in, breaks, personal leaves, and payslips.",
+            description="Self-service employee portal: check-in, breaks, personal leaves, expenses, and payslips.",
             is_system=True,
         )
         employee_role.permissions = emp_perms

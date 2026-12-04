@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Plans & Packages | HRMS360 Settings{% endblock %}
+{% block topbar_title %}Plans &amp; Packages{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <a href="{{ url_for('settings.index') }}">Settings</a>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">Plans</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="package" style="color:var(--blue);"></i> <span>Subscription Plans &amp; Packages</span></h1>
+    <p>Available organizational tiers, seat limits, and feature entitlements.</p>
+  </div>
+  <div style="display:flex;gap:0.6rem;">
+    <a href="{{ url_for('settings.index') }}" class="btn btn-outline-navy">Back to Settings</a>
+    {% if current_user.is_superadmin %}
+    <a href="{{ url_for('superadmin.packages_list') }}" class="btn btn-primary">Edit Packages in Super Admin</a>
+    {% endif %}
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1.25rem;">
+  {% for pkg in packages %}
+  <div class="card">
+    <div class="card-header">
+      <h3 style="margin:0;">{{ pkg.name }}</h3>
+      <span class="badge badge-{{ 'success' if pkg.is_active else 'secondary' }}">{{ 'Active' if pkg.is_active else 'Inactive' }}</span>
+    </div>
+    <div class="card-body">
+      <div style="font-size:1.5rem;font-weight:800;color:var(--navy);margin-bottom:0.4rem;">
+        &#8377;{{ '%.0f'|format(pkg.price_per_month or 0) }} <span style="font-size:0.8rem;font-weight:500;color:var(--text-muted);">/ month</span>
+      </div>
+      <p style="font-size:0.84rem;color:var(--text-muted);min-height:2.4rem;">{{ pkg.description or 'Enterprise workforce & break analytics package.' }}</p>
+      <ul style="list-style:none;padding:0;margin:0.75rem 0 0;font-size:0.84rem;display:flex;flex-direction:column;gap:0.35rem;">
+        <li><strong>Max Employees:</strong> {{ pkg.max_employees }}</li>
+        <li><strong>Max Admin Users:</strong> {{ pkg.max_users or 5 }}</li>
+        <li><strong>Billing Cycle:</strong> {{ (pkg.billing_cycle or 'monthly')|title }}</li>
+      </ul>
+    </div>
+  </div>
+  {% else %}
+  <div class="card"><div class="card-body">No packages configured yet.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

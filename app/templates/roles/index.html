@@ -90,13 +90,34 @@
           <input type="text" name="description" class="form-control" value="{{ r.description or '' }}"/>
         </div>
 
-        <label class="form-label" style="margin-bottom:0.6rem;">Select Permissions</label>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:0.6rem;max-height:260px;overflow-y:auto;background:#FFFFFF;border:1px solid var(--border);padding:0.75rem;border-radius:8px;margin-bottom:1rem;">
-          {% for p in permissions %}
-          <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.8rem;color:var(--text);cursor:pointer;">
-            <input type="checkbox" name="permission_ids" value="{{ p.id }}" {% if p in r.permissions %}checked{% endif %} style="accent-color:var(--blue);"/>
-            <span>{{ p.name }} <small style="color:var(--text-muted);">({{ p.module }})</small></span>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
+          <label class="form-label" style="margin:0;">Select Permissions</label>
+          <label style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.8rem;font-weight:700;color:var(--blue);cursor:pointer;background:#EFF6FF;border:1px solid #BFDBFE;padding:0.3rem 0.7rem;border-radius:6px;">
+            <input type="checkbox" class="select-all-perms-master" data-scope="edit-{{ r.id }}" onchange="toggleAllPermissions(this, 'role-edit-{{ r.id }}')" style="accent-color:var(--blue);width:15px;height:15px;"/>
+            <span>Select All</span>
+            <span class="perm-selected-count" data-scope="edit-{{ r.id }}" style="font-size:0.72rem;color:#1E3A8A;background:#DBEAFE;padding:0.08rem 0.4rem;border-radius:999px;">{{ r.permissions|length }}/{{ permissions|length }}</span>
           </label>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:0.75rem;max-height:320px;overflow-y:auto;background:#FFFFFF;border:1px solid var(--border);padding:0.85rem;border-radius:8px;margin-bottom:1rem;">
+          {% for mod_name, mod_perms in modules.items() %}
+          <div style="border:1px solid #E2E8F0;border-radius:8px;padding:0.65rem 0.85rem;background:#F8FAFC;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.45rem;padding-bottom:0.35rem;border-bottom:1px solid #E2E8F0;">
+              <span style="font-size:0.75rem;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:0.04em;">{{ mod_name }}</span>
+              <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.73rem;font-weight:600;color:#475569;cursor:pointer;">
+                <input type="checkbox" class="select-module-perms" data-form="role-edit-{{ r.id }}" data-module="{{ mod_name|lower }}" onchange="toggleModulePermissions(this)" style="accent-color:var(--blue);"/>
+                <span>All {{ mod_name }}</span>
+              </label>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:0.45rem;">
+              {% for p in mod_perms %}
+              <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.8rem;color:var(--text);cursor:pointer;">
+                <input type="checkbox" name="permission_ids" value="{{ p.id }}" data-module="{{ mod_name|lower }}" class="perm-checkbox" {% if p in r.permissions %}checked{% endif %} onchange="syncSelectAllState('role-edit-{{ r.id }}')" style="accent-color:var(--blue);"/>
+                <span>{{ p.name }}</span>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
           {% endfor %}
         </div>
 
@@ -107,6 +128,12 @@
       </form>
 
     </div>
+    {% else %}
+    <div class="reports-table-card" style="padding:2.5rem;text-align:center;">
+      <i data-lucide="shield-alert" style="width:36px;height:36px;color:var(--text-muted);margin-bottom:0.65rem;"></i>
+      <h3 style="margin:0 0 0.25rem;color:var(--navy);">No Roles Found</h3>
+      <p style="margin:0;font-size:0.86rem;color:var(--text-sec);">Click "Create Role" above to define your first custom RBAC role.</p>
+    </div>
     {% endfor %}
   </div>
 
@@ -114,12 +141,12 @@
 
 <!-- Add Role Modal -->
 <div id="addRoleModal" style="display:none;position:fixed;inset:0;background:rgba(11,25,44,0.6);z-index:9999;align-items:center;justify-content:center;padding:1rem;">
-  <div style="background:#FFFFFF;border-radius:14px;width:100%;max-width:540px;box-shadow:var(--shadow-xl);overflow:hidden;">
+  <div style="background:#FFFFFF;border-radius:14px;width:100%;max-width:600px;box-shadow:var(--shadow-xl);overflow:hidden;">
     <div style="padding:1.25rem 1.5rem;background:var(--navy);color:#FFFFFF;display:flex;align-items:center;justify-content:space-between;">
       <h3 style="margin:0;color:#FFFFFF;font-size:1.1rem;font-weight:700;">Create Custom Role</h3>
       <button onclick="document.getElementById('addRoleModal').style.display='none'" style="background:none;border:none;color:#FFFFFF;font-size:1.2rem;cursor:pointer;">&times;</button>
     </div>
-    <form method="POST" action="{{ url_for('roles.add_role') }}" style="padding:1.5rem;">
+    <form id="addRoleForm" method="POST" action="{{ url_for('roles.add_role') }}" style="padding:1.5rem;">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
       <div class="form-group">
@@ -132,13 +159,33 @@
         <input type="text" name="description" class="form-control" placeholder="Brief scope of responsibilities"/>
       </div>
 
-      <label class="form-label">Select Permissions</label>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:0.5rem;max-height:220px;overflow-y:auto;border:1px solid var(--border);padding:0.75rem;border-radius:8px;margin-bottom:1.25rem;">
-        {% for p in permissions %}
-        <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.8rem;color:var(--text);cursor:pointer;">
-          <input type="checkbox" name="permission_ids" value="{{ p.id }}" style="accent-color:var(--blue);"/>
-          <span>{{ p.name }}</span>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.5rem;">
+        <label class="form-label" style="margin:0;">Select Permissions</label>
+        <label style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.8rem;font-weight:700;color:var(--blue);cursor:pointer;background:#EFF6FF;border:1px solid #BFDBFE;padding:0.28rem 0.65rem;border-radius:6px;">
+          <input type="checkbox" class="select-all-perms-master" data-scope="add-role" onchange="toggleAllPermissions(this, 'addRoleForm')" style="accent-color:var(--blue);width:15px;height:15px;"/>
+          <span>Select All</span>
+          <span class="perm-selected-count" data-scope="add-role" style="font-size:0.72rem;color:#1E3A8A;background:#DBEAFE;padding:0.08rem 0.4rem;border-radius:999px;">0/{{ permissions|length }}</span>
         </label>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:0.6rem;max-height:250px;overflow-y:auto;border:1px solid var(--border);padding:0.75rem;border-radius:8px;margin-bottom:1.25rem;background:#F8FAFC;">
+        {% for mod_name, mod_perms in modules.items() %}
+        <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:7px;padding:0.55rem 0.75rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.4rem;padding-bottom:0.25rem;border-bottom:1px solid #F1F5F9;">
+            <span style="font-size:0.72rem;font-weight:800;color:var(--navy);text-transform:uppercase;">{{ mod_name }}</span>
+            <label style="display:inline-flex;align-items:center;gap:0.3rem;font-size:0.7rem;font-weight:600;color:#475569;cursor:pointer;">
+              <input type="checkbox" class="select-module-perms" data-form="addRoleForm" data-module="{{ mod_name|lower }}" onchange="toggleModulePermissions(this)" style="accent-color:var(--blue);"/>
+              <span>All</span>
+            </label>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));gap:0.4rem;">
+            {% for p in mod_perms %}
+            <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.8rem;color:var(--text);cursor:pointer;">
+              <input type="checkbox" name="permission_ids" value="{{ p.id }}" data-module="{{ mod_name|lower }}" class="perm-checkbox" onchange="syncSelectAllState('addRoleForm')" style="accent-color:var(--blue);"/>
+              <span>{{ p.name }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
         {% endfor %}
       </div>
 
@@ -154,13 +201,70 @@
 {% block extra_js %}
 <script>
 function toggleEditRole(id) {
-  const v = document.getElementById(`role-view-${id}`);
   const e = document.getElementById(`role-edit-${id}`);
   if (e.style.display === 'none') {
     e.style.display = 'block';
+    syncSelectAllState(`role-edit-${id}`);
   } else {
     e.style.display = 'none';
   }
 }
+
+function toggleAllPermissions(masterCb, formId) {
+  const form = document.getElementById(formId);
+  if (!form) return;
+  const checked = masterCb.checked;
+  form.querySelectorAll('input.perm-checkbox').forEach(cb => {
+    cb.checked = checked;
+  });
+  form.querySelectorAll('input.select-module-perms').forEach(mcb => {
+    mcb.checked = checked;
+    mcb.indeterminate = false;
+  });
+  syncSelectAllState(formId);
+}
+
+function toggleModulePermissions(modCb) {
+  const formId = modCb.dataset.form;
+  const modName = modCb.dataset.module;
+  const form = document.getElementById(formId);
+  if (!form) return;
+  form.querySelectorAll(`input.perm-checkbox[data-module="${modName}"]`).forEach(cb => {
+    cb.checked = modCb.checked;
+  });
+  syncSelectAllState(formId);
+}
+
+function syncSelectAllState(formId) {
+  const form = document.getElementById(formId);
+  if (!form) return;
+  const allCbs = Array.from(form.querySelectorAll('input.perm-checkbox'));
+  const checkedCount = allCbs.filter(cb => cb.checked).length;
+
+  const masterCb = form.querySelector('.select-all-perms-master');
+  if (masterCb) {
+    masterCb.checked = allCbs.length > 0 && checkedCount === allCbs.length;
+    masterCb.indeterminate = checkedCount > 0 && checkedCount < allCbs.length;
+  }
+
+  const counter = form.querySelector('.perm-selected-count');
+  if (counter) {
+    counter.textContent = `${checkedCount}/${allCbs.length}`;
+  }
+
+  form.querySelectorAll('input.select-module-perms').forEach(mcb => {
+    const modName = mcb.dataset.module;
+    const modCbs = allCbs.filter(cb => cb.dataset.module === modName);
+    const modChecked = modCbs.filter(cb => cb.checked).length;
+    mcb.checked = modCbs.length > 0 && modChecked === modCbs.length;
+    mcb.indeterminate = modChecked > 0 && modChecked < modCbs.length;
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('form[id^="role-edit-"], #addRoleForm').forEach(f => {
+    syncSelectAllState(f.id);
+  });
+});
 </script>
 {% endblock %}

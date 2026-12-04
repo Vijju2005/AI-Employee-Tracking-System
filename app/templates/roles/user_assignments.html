@@ -28,12 +28,23 @@
   <div class="reports-filter-panel">
     <form method="GET" action="{{ url_for('roles.user_roles_list') }}">
       <div class="reports-filter-grid">
-        <div class="reports-field-group" style="grid-column: span 3;">
+        <div class="reports-field-group" style="grid-column: span 2;">
           <label class="reports-field-label">Search Users</label>
           <div class="reports-input-wrap">
             <i data-lucide="search"></i>
             <input type="text" name="q" value="{{ search_q }}" placeholder="Search username or email..." class="form-control" style="height:38px;font-size:0.84rem;"/>
           </div>
+        </div>
+        <div class="reports-field-group">
+          <label class="reports-field-label">Filter by Role</label>
+          <select name="role" class="form-control" style="height:38px;font-size:0.84rem;">
+            <option value="">All Roles</option>
+            <option value="superadmin" {% if role_filter == 'superadmin' %}selected{% endif %}>Super Admin</option>
+            <option value="admin" {% if role_filter == 'admin' %}selected{% endif %}>Admin</option>
+            <option value="hr" {% if role_filter == 'hr' %}selected{% endif %}>HR</option>
+            <option value="supervisor" {% if role_filter == 'supervisor' %}selected{% endif %}>Supervisor / Manager</option>
+            <option value="employee" {% if role_filter == 'employee' %}selected{% endif %}>Employee</option>
+          </select>
         </div>
         <div class="reports-filter-actions">
           <button type="submit" class="btn btn-primary" style="height:38px;padding:0 1.25rem;">Search</button>
@@ -71,16 +82,23 @@
               <div style="font-size:0.75rem;color:var(--text-muted);">{{ u.email }}</div>
             </td>
             <td>
-              <span class="report-code-badge">{{ u.role.value|upper }}</span>
+              <span class="report-code-badge">{{ u.role_display }}</span>
             </td>
             <td>
+              {% set base_low = u.role.value.lower() %}
+              {% set ns = namespace(shown=false) %}
               {% for r in u.roles %}
-              <span style="display:inline-block;background:var(--blue-light);color:var(--blue);border:1px solid rgba(37,99,235,0.2);padding:0.15rem 0.5rem;border-radius:4px;font-size:0.75rem;font-weight:600;margin:0.1rem;">
-                {{ r.name }}
-              </span>
-              {% else %}
-              <span style="font-size:0.78rem;color:var(--text-muted);font-style:italic;">None</span>
+                {% set r_low = r.name.lower() %}
+                {% if not ((base_low == 'admin' and r_low in ['admin', 'administrator']) or (base_low == 'superadmin' and r_low in ['super admin', 'superadmin', 'administrator']) or (base_low == 'employee' and r_low in ['employee', 'standard employee'])) %}
+                {% set ns.shown = true %}
+                <span style="display:inline-block;background:var(--blue-light);color:var(--blue);border:1px solid rgba(37,99,235,0.2);padding:0.15rem 0.5rem;border-radius:4px;font-size:0.75rem;font-weight:600;margin:0.1rem;">
+                  {{ r.name }}
+                </span>
+                {% endif %}
               {% endfor %}
+              {% if not ns.shown %}
+              <span style="font-size:0.78rem;color:var(--text-muted);font-style:italic;">Default ({{ u.role_display }})</span>
+              {% endif %}
             </td>
             <td>
               {% if u.two_factor_enabled %}
@@ -97,10 +115,18 @@
               {% endif %}
             </td>
             <td>
-              <button class="btn btn-sm btn-outline-navy" onclick="openAssignModal({{ u.id }}, '{{ u.username }}', {{ u.two_factor_enabled|tojson }}, [{% for r in u.roles %}{{ r.id }},{% endfor %}])">
+              <button class="btn btn-sm btn-outline-navy" onclick="openAssignModal({{ u.id }}, '{{ u.username }}', '{{ u.role.value }}', {{ u.two_factor_enabled|tojson }}, [{% for r in u.roles %}{{ r.id }},{% endfor %}])">
                 <i data-lucide="sliders"></i>
                 <span>Configure</span>
               </button>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" style="text-align:center;padding:2.5rem 1rem;color:var(--text-muted);">
+              <i data-lucide="user-x" style="width:32px;height:32px;margin-bottom:0.5rem;display:inline-block;"></i>
+              <div style="font-weight:700;color:var(--navy);margin-bottom:0.2rem;">User not found</div>
+              <div style="font-size:0.84rem;">No users exist matching your search or filter criteria.</div>
             </td>
           </tr>
           {% endfor %}
@@ -113,7 +139,7 @@
 
 <!-- Configure User Modal -->
 <div id="assignModal" style="display:none;position:fixed;inset:0;background:rgba(11,25,44,0.6);z-index:9999;align-items:center;justify-content:center;padding:1rem;">
-  <div style="background:#FFFFFF;border-radius:14px;width:100%;max-width:480px;box-shadow:var(--shadow-xl);overflow:hidden;">
+  <div style="background:#FFFFFF;border-radius:14px;width:100%;max-width:500px;box-shadow:var(--shadow-xl);overflow:hidden;">
     <div style="padding:1.25rem 1.5rem;background:var(--navy);color:#FFFFFF;display:flex;align-items:center;justify-content:space-between;">
       <h3 style="margin:0;color:#FFFFFF;font-size:1.1rem;font-weight:700;">Configure User: <span id="assignUsername"></span></h3>
       <button onclick="document.getElementById('assignModal').style.display='none'" style="background:none;border:none;color:#FFFFFF;font-size:1.2rem;cursor:pointer;">&times;</button>
@@ -121,7 +147,20 @@
     <form id="assignForm" method="POST" action="" style="padding:1.5rem;">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
-      <label class="form-label">Assign Enterprise Roles</label>
+      <div class="form-group" style="margin-bottom:1rem;">
+        <label class="form-label">Primary System Role</label>
+        <select name="base_role" id="assignBaseRole" class="form-control">
+          {% if current_user.is_superadmin %}
+          <option value="superadmin">Super Admin</option>
+          {% endif %}
+          <option value="admin">Admin</option>
+          <option value="hr">HR</option>
+          <option value="supervisor">Supervisor / Manager</option>
+          <option value="employee">Employee</option>
+        </select>
+      </div>
+
+      <label class="form-label">Additional RBAC Permission Roles</label>
       <div style="display:flex;flex-direction:column;gap:0.5rem;max-height:180px;overflow-y:auto;border:1px solid var(--border);padding:0.75rem;border-radius:8px;margin-bottom:1.25rem;">
         {% for r in roles %}
         <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.82rem;color:var(--text);cursor:pointer;">
@@ -150,9 +189,13 @@
 
 {% block extra_js %}
 <script>
-function openAssignModal(userId, username, twoFaEnabled, assignedRoleIds) {
+function openAssignModal(userId, username, baseRole, twoFaEnabled, assignedRoleIds) {
   document.getElementById('assignUsername').textContent = username;
   document.getElementById('assignForm').action = `/roles/users/${userId}/assign`;
+  const baseSelect = document.getElementById('assignBaseRole');
+  if (baseSelect && baseRole) {
+    baseSelect.value = baseRole;
+  }
   document.getElementById('twoFaToggle').checked = !!twoFaEnabled;
 
   document.querySelectorAll('.role-check').forEach(cb => {

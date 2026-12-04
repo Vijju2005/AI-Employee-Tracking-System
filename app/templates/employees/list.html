@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Employee Directory | EBT System{% endblock %}
+{% block title %}Employee Directory | HRMS360{% endblock %}
 {% block topbar_title %}Employee Directory{% endblock %}
 
 {% block breadcrumbs %}
@@ -774,17 +774,41 @@
     </div>
   </div>
 
+  <!-- Import Row-Level Report (if redirected after Excel/CSV import) -->
+  {% if import_report %}
+  <div style="background:#FFFFFF;border:1px solid {{ '#FDE68A' if import_report.errors else '#A7F3D0' }};border-left:4px solid {{ '#D97706' if import_report.errors else '#059669' }};border-radius:12px;padding:1rem 1.25rem;margin-bottom:1.25rem;box-shadow:0 2px 6px rgba(0,0,0,0.03);">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:{{ '0.65rem' if import_report.errors else '0' }};">
+      <div style="font-weight:700;color:#0F172A;font-size:0.92rem;">
+        Bulk Import Summary: <span style="color:#059669;">{{ import_report.imported }} imported</span> &middot; <span style="color:#64748B;">{{ import_report.skipped }} skipped</span>
+      </div>
+      <a href="{{ url_for('employees.download_import_template') }}" class="btn btn-sm btn-outline-navy" style="font-size:0.78rem;padding:0.25rem 0.65rem;">
+        Download Excel Template
+      </a>
+    </div>
+    {% if import_report.errors %}
+    <div style="max-height:160px;overflow-y:auto;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:0.65rem 0.85rem;font-size:0.8rem;color:#92400E;">
+      <strong style="display:block;margin-bottom:0.35rem;">Row Validation Issues ({{ import_report.errors|length }}):</strong>
+      <ul style="margin:0;padding-left:1.25rem;">
+        {% for err in import_report.errors %}
+        <li>{{ err }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
   <!-- 3. Search and Filters Toolbar -->
   <div class="filter-panel-card">
     <form method="GET" action="{{ url_for('employees.list_employees') }}">
       <input type="hidden" name="view" value="{{ view_mode }}"/>
-      <div class="filter-grid-row">
+      <div class="filter-grid-row" style="flex-wrap:wrap;">
         <!-- Search Employee -->
-        <div class="filter-field-group">
+        <div class="filter-field-group" style="min-width:220px;">
           <label class="filter-label">Search Employee</label>
           <div class="filter-input-wrap">
             <i data-lucide="search"></i>
-            <input type="text" name="q" class="filter-control" placeholder="Search by name, ID, email, designation..." value="{{ request.args.get('q','') }}"/>
+            <input type="text" name="q" class="filter-control" placeholder="Search name, ID, email, dept, designation, location..." value="{{ request.args.get('q','') }}"/>
           </div>
         </div>
 
@@ -793,10 +817,24 @@
           <label class="filter-label">Department</label>
           <div class="filter-input-wrap">
             <i data-lucide="building"></i>
-            <select name="dept" class="filter-control">
+            <select name="dept" class="filter-control searchable-select" data-search-placeholder="Filter department...">
               <option value="">All Departments</option>
               {% for d in departments %}
               <option value="{{ d.id }}" {% if request.args.get('dept')|string == d.id|string %}selected{% endif %}>{{ d.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <!-- Location -->
+        <div class="filter-field-group">
+          <label class="filter-label">Location</label>
+          <div class="filter-input-wrap">
+            <i data-lucide="map-pin"></i>
+            <select name="location" class="filter-control searchable-select" data-search-placeholder="Filter location...">
+              <option value="">All Locations</option>
+              {% for loc in locations %}
+              <option value="{{ loc }}" {% if request.args.get('location') == loc %}selected{% endif %}>{{ loc }}</option>
               {% endfor %}
             </select>
           </div>
@@ -820,13 +858,29 @@
           <label class="filter-label">Joining Year</label>
           <div class="filter-input-wrap">
             <i data-lucide="calendar"></i>
-            <select name="calendar_year" class="filter-control">
+            <select name="calendar_year" class="filter-control searchable-select" data-search-placeholder="Filter year...">
               <option value="">All Calendar Years</option>
               {% for cy in calendar_years %}
               <option value="{{ cy.id }}" {% if request.args.get('calendar_year')|string == cy.id|string %}selected{% endif %}>
                 {{ cy.name }}
               </option>
               {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <!-- Sort By -->
+        <div class="filter-field-group">
+          <label class="filter-label">Sort By</label>
+          <div class="filter-input-wrap">
+            <i data-lucide="arrow-up-down"></i>
+            <select name="sort_by" class="filter-control">
+              <option value="full_name" {% if sort_by == 'full_name' %}selected{% endif %}>Name</option>
+              <option value="employee_id" {% if sort_by == 'employee_id' %}selected{% endif %}>Employee ID</option>
+              <option value="department" {% if sort_by == 'department' %}selected{% endif %}>Department</option>
+              <option value="location" {% if sort_by == 'location' %}selected{% endif %}>Location</option>
+              <option value="date_joined" {% if sort_by == 'date_joined' %}selected{% endif %}>Date Joined</option>
+              <option value="status" {% if sort_by == 'status' %}selected{% endif %}>Status</option>
             </select>
           </div>
         </div>
@@ -866,11 +920,11 @@
         <div class="view-toggle-wrap">
           <span>View:</span>
           <div class="view-toggle-btns">
-            <a href="{{ url_for('employees.list_employees', view='list', q=request.args.get('q',''), dept=request.args.get('dept',''), status=request.args.get('status',''), calendar_year=request.args.get('calendar_year','')) }}"
+            <a href="{{ url_for('employees.list_employees', view='list', q=request.args.get('q',''), dept=request.args.get('dept',''), location=request.args.get('location',''), status=request.args.get('status',''), calendar_year=request.args.get('calendar_year',''), sort_by=sort_by, sort_dir=sort_dir) }}"
                class="view-toggle-btn {% if view_mode != 'grid' %}active{% endif %}" title="List View">
               <i data-lucide="list" style="width:16px;height:16px;"></i>
             </a>
-            <a href="{{ url_for('employees.list_employees', view='grid', q=request.args.get('q',''), dept=request.args.get('dept',''), status=request.args.get('status',''), calendar_year=request.args.get('calendar_year','')) }}"
+            <a href="{{ url_for('employees.list_employees', view='grid', q=request.args.get('q',''), dept=request.args.get('dept',''), location=request.args.get('location',''), status=request.args.get('status',''), calendar_year=request.args.get('calendar_year',''), sort_by=sort_by, sort_dir=sort_dir) }}"
                class="view-toggle-btn {% if view_mode == 'grid' %}active{% endif %}" title="Grid View">
               <i data-lucide="layout-grid" style="width:16px;height:16px;"></i>
             </a>
@@ -880,11 +934,11 @@
         <!-- Pagination Controls -->
         <div class="pagination-header-wrap">
           <span>Page {{ employees.page }} of {{ employees.pages or 1 }}</span>
-          <a href="{{ url_for('employees.list_employees', page=employees.prev_num, view=view_mode, q=request.args.get('q',''), dept=request.args.get('dept',''), status=request.args.get('status',''), calendar_year=request.args.get('calendar_year','')) if employees.has_prev else '#' }}"
+          <a href="{{ url_for('employees.list_employees', page=employees.prev_num, view=view_mode, q=request.args.get('q',''), dept=request.args.get('dept',''), location=request.args.get('location',''), status=request.args.get('status',''), calendar_year=request.args.get('calendar_year',''), sort_by=sort_by, sort_dir=sort_dir) if employees.has_prev else '#' }}"
              class="pagination-nav-btn {% if not employees.has_prev %}disabled{% endif %}">
             <i data-lucide="chevron-left" style="width:15px;height:15px;"></i>
           </a>
-          <a href="{{ url_for('employees.list_employees', page=employees.next_num, view=view_mode, q=request.args.get('q',''), dept=request.args.get('dept',''), status=request.args.get('status',''), calendar_year=request.args.get('calendar_year','')) if employees.has_next else '#' }}"
+          <a href="{{ url_for('employees.list_employees', page=employees.next_num, view=view_mode, q=request.args.get('q',''), dept=request.args.get('dept',''), location=request.args.get('location',''), status=request.args.get('status',''), calendar_year=request.args.get('calendar_year',''), sort_by=sort_by, sort_dir=sort_dir) if employees.has_next else '#' }}"
              class="pagination-nav-btn {% if not employees.has_next %}disabled{% endif %}">
             <i data-lucide="chevron-right" style="width:15px;height:15px;"></i>
           </a>
@@ -930,6 +984,10 @@
               <span>{{ emp.department.name if emp.department else 'General' }}</span>
             </div>
             <div style="display:flex;align-items:center;gap:0.5rem;">
+              <i data-lucide="map-pin" style="width:15px;height:15px;color:#64748B;"></i>
+              <span>{{ emp.location or (emp.profile.work_location if emp.profile else None) or '—' }}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem;">
               <i data-lucide="mail" style="width:15px;height:15px;color:#64748B;"></i>
               <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ emp.email }}</span>
             </div>
@@ -968,12 +1026,13 @@
               <input type="checkbox" id="selectAllCheckbox" style="accent-color:#2563EB;width:15px;height:15px;cursor:pointer;"/>
             </th>
             <th style="width:100px;">ID</th>
-            <th style="min-width:230px;">Employee</th>
-            <th style="min-width:150px;">Department</th>
-            <th style="min-width:160px;">Designation</th>
-            <th style="min-width:150px;">Joining Year</th>
-            <th style="min-width:120px;">Status</th>
-            <th style="width:120px;text-align:center;">Actions</th>
+            <th style="min-width:210px;">Employee</th>
+            <th style="min-width:140px;">Department</th>
+            <th style="min-width:150px;">Designation</th>
+            <th style="min-width:120px;">Location</th>
+            <th style="min-width:140px;">Joining Year</th>
+            <th style="min-width:110px;">Status</th>
+            <th style="width:130px;text-align:center;">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -1042,6 +1101,11 @@
               </span>
             </td>
             <td>
+              <span style="font-size:0.82rem;color:#475569;">
+                {{ emp.location or (emp.profile.work_location if emp.profile else None) or '—' }}
+              </span>
+            </td>
+            <td>
               <div style="display:flex;flex-direction:column;gap:1px;">
                 <div style="font-weight:700;color:#0F172A;font-size:0.85rem;display:flex;align-items:center;gap:0.35rem;">
                   <i data-lucide="calendar" style="width:13px;height:13px;color:#2563EB;"></i>
@@ -1079,6 +1143,10 @@
                         <span>Toggle Status</span>
                       </button>
                     </form>
+                    <a href="{{ url_for('employees.onboarding', emp_id=emp.id) }}" style="display:flex;align-items:center;gap:0.5rem;padding:0.45rem 1rem;font-size:0.8rem;color:#1E293B;text-decoration:none;">
+                      <i data-lucide="clipboard-check" style="width:13px;height:13px;"></i>
+                      <span>Onboarding</span>
+                    </a>
                     <a href="{{ url_for('employees.view_employee', emp_id=emp.id, tab='documents') }}" style="display:flex;align-items:center;gap:0.5rem;padding:0.45rem 1rem;font-size:0.8rem;color:#1E293B;text-decoration:none;">
                       <i data-lucide="file-text" style="width:13px;height:13px;"></i>
                       <span>Documents</span>
@@ -1090,7 +1158,7 @@
           </tr>
           {% else %}
           <tr>
-            <td colspan="8" style="text-align:center;padding:3rem 1rem;color:#64748B;">
+            <td colspan="9" style="text-align:center;padding:3rem 1rem;color:#64748B;">
               <i data-lucide="users" style="width:36px;height:36px;color:#94A3B8;margin-bottom:0.5rem;display:inline-block;"></i>
               <p style="margin:0;font-weight:600;">No employees found matching the specified filters.</p>
             </td>
@@ -1118,11 +1186,21 @@
     <form method="POST" action="{{ url_for('employees.import_employees') }}" enctype="multipart/form-data" style="padding:1.5rem;">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
+      <div style="background:#F0F9FF;border:1px solid #BAE6FD;border-radius:10px;padding:0.75rem 0.9rem;margin-bottom:1.1rem;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+        <div style="font-size:0.8rem;color:#0369A1;">
+          <strong>Need the standard Excel sheet?</strong>
+          <div>Download the pre-formatted <code>.xlsx</code> template with instructions.</div>
+        </div>
+        <a href="{{ url_for('employees.download_import_template') }}" class="btn btn-sm btn-primary" style="background:#0284C7;border-color:#0284C7;color:#FFFFFF;font-weight:600;white-space:nowrap;">
+          Download Template (.xlsx)
+        </a>
+      </div>
+
       <div class="form-group" style="margin-bottom:1.25rem;">
-        <label class="form-label" style="font-weight:700;font-size:0.85rem;color:#0F172A;margin-bottom:0.4rem;display:block;">Select CSV File <span style="color:#DC2626;">*</span></label>
-        <input type="file" name="csv_file" accept=".csv" class="form-control" required style="padding:0.4rem 0.6rem;font-size:0.84rem;border:1px solid #CBD5E1;border-radius:8px;width:100%;"/>
+        <label class="form-label" style="font-weight:700;font-size:0.85rem;color:#0F172A;margin-bottom:0.4rem;display:block;">Select Excel (.xlsx) or CSV File <span style="color:#DC2626;">*</span></label>
+        <input type="file" name="excel_file" accept=".xlsx,.csv" class="form-control" required style="padding:0.4rem 0.6rem;font-size:0.84rem;border:1px solid #CBD5E1;border-radius:8px;width:100%;"/>
         <small style="color:#64748B;font-size:0.74rem;display:block;margin-top:0.35rem;">
-          CSV format: <code>employee_id, full_name, email, department, designation, username, password, date_joined</code>
+          Required columns: <code>employee_id, full_name, email, username</code>. Optional: <code>department, designation, location, password, role, date_joined</code>. Leave <code>employee_id</code> blank to auto-generate.
         </small>
       </div>
 

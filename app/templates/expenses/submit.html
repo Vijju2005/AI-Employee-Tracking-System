@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Submit Expense | HRMS360{% endblock %}
+{% block topbar_title %}Submit New Expense{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <a href="{{ url_for('expenses.index') }}">Expenses</a>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">Submit Expense</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="file-plus-2" style="color:var(--blue);"></i> <span>Submit Expense Claim</span></h1>
+    <p>Enter accurate expense details and attach a valid receipt (PDF, JPG, PNG up to 5 MB) for approval.</p>
+  </div>
+  <a href="{{ url_for('expenses.index') }}" class="btn btn-outline-navy">Back to Expenses</a>
+</div>
+
+<div class="card" style="max-width:760px;">
+  <div class="card-header">
+    <h3><i data-lucide="receipt"></i> <span>Expense Claim Details</span></h3>
+  </div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('expenses.submit_expense') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Calendar Year <span class="req">*</span></label>
+          <select name="calendar_year_id" class="form-control searchable-select">
+            {% for cy in calendar_years %}
+            <option value="{{ cy.id }}" {% if active_cy and cy.id == active_cy.id %}selected{% endif %}>{{ cy.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% if current_user.is_hr_or_admin and employees %}
+        <div class="form-group">
+          <label class="form-label">Employee <span class="req">*</span></label>
+          <select name="employee_id" class="form-control searchable-select">
+            {% for emp in employees %}
+            <option value="{{ emp.id }}" {% if current_user.employee and current_user.employee.id == emp.id %}selected{% endif %}>{{ emp.full_name }} ({{ emp.employee_id }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Expense Name <span class="req">*</span></label>
+          <input type="text" name="expense_name" class="form-control" required placeholder="e.g., Client Visit Cab Fare"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Expense Type <span class="req">*</span></label>
+          <select name="expense_type_id" class="form-control searchable-select" required>
+            <option value="">-- Select Expense Type --</option>
+            {% for et in expense_types %}
+            <option value="{{ et.id }}">{{ et.name }}{% if et.max_limit %} (Max ₹{{ '%.0f'|format(et.max_limit) }}){% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Amount (INR) <span class="req">*</span></label>
+          <input type="number" name="amount" class="form-control" step="0.01" min="1" required placeholder="0.00"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Expense Date <span class="req">*</span></label>
+          <input type="date" name="expense_date" class="form-control" required value="{{ today_str }}"/>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Merchant / Vendor</label>
+          <input type="text" name="merchant" class="form-control" placeholder="e.g., Uber, Indigo, Amazon"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Receipt Upload (PDF / JPG / PNG, max 5 MB)</label>
+          <input type="file" name="receipt" class="form-control" accept=".pdf,.jpg,.jpeg,.png"/>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Business Justification / Description</label>
+        <textarea name="description" class="form-control" rows="3" placeholder="Provide business purpose or bill breakdown..."></textarea>
+      </div>
+
+      <div style="display:flex;gap:0.75rem;justify-content:flex-end;margin-top:1rem;">
+        <a href="{{ url_for('expenses.index') }}" class="btn btn-outline-navy">Cancel</a>
+        <button type="submit" class="btn btn-primary">Submit Expense Claim</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

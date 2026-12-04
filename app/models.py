@@ -27,7 +27,23 @@ def utcnow():
 class UserRole(str, PyEnum):
     SUPERADMIN = "superadmin"
     ADMIN = "admin"
+    HR = "hr"
+    SUPERVISOR = "supervisor"
     EMPLOYEE = "employee"
+
+
+def normalize_user_role(role_str: str) -> "UserRole":
+    """Map user-facing role labels/strings cleanly to UserRole enum."""
+    val = (role_str or "").strip().lower()
+    if val in ("superadmin", "super admin", "super_admin"):
+        return UserRole.SUPERADMIN
+    if val in ("admin", "administrator"):
+        return UserRole.ADMIN
+    if val in ("hr", "hr manager", "human resources"):
+        return UserRole.HR
+    if val in ("supervisor", "manager", "manager/supervisor", "supervisor/manager", "team lead"):
+        return UserRole.SUPERVISOR
+    return UserRole.EMPLOYEE
 
 
 class AccountStatus(str, PyEnum):
@@ -124,7 +140,7 @@ class User(UserMixin, db.Model):
     username = Column(String(80), nullable=False, unique=True, index=True)
     email = Column(String(255), nullable=False, unique=True, index=True)
     password_hash = Column(String(255), nullable=False)
-    role = Column(Enum(UserRole), nullable=False, default=UserRole.EMPLOYEE)
+    role = Column(Enum(UserRole, length=30), nullable=False, default=UserRole.EMPLOYEE)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=utcnow, nullable=False)
     last_login = Column(DateTime)
@@ -153,24 +169,85 @@ class User(UserMixin, db.Model):
     def is_admin(self):
         return self.role in [UserRole.ADMIN, UserRole.SUPERADMIN]
 
+    @property
+    def is_hr(self):
+        return self.role == UserRole.HR or any(r.name.lower() in ("hr", "hr manager") for r in self.roles)
+
+    @property
+    def is_supervisor(self):
+        return self.role == UserRole.SUPERVISOR or any(
+            r.name.lower() in ("supervisor", "manager", "supervisor / manager", "team lead")
+            for r in self.roles
+        )
+
+    @property
+    def is_hr_or_admin(self):
+        return self.role in [UserRole.SUPERADMIN, UserRole.ADMIN, UserRole.HR] or self.is_hr
+
+    @property
+    def is_supervisor_or_above(self):
+        return self.role in [UserRole.SUPERADMIN, UserRole.ADMIN, UserRole.HR, UserRole.SUPERVISOR] or self.is_hr or self.is_supervisor
+
+    @property
+    def role_display(self):
+        mapping = {
+            UserRole.SUPERADMIN: "Super Admin",
+            UserRole.ADMIN: "Admin",
+            UserRole.HR: "HR",
+            UserRole.SUPERVISOR: "Supervisor / Manager",
+            UserRole.EMPLOYEE: "Employee",
+        }
+        return mapping.get(self.role, str(self.role.value).title())
+
     def has_role(self, role_name: str) -> bool:
         if self.is_superadmin:
             return True
-        role_lower = role_name.lower()
+        role_lower = (role_name or "").strip().lower()
         if self.role.value.lower() == role_lower:
+            return True
+        if role_lower in ("manager", "supervisor", "manager/supervisor", "supervisor / manager") and self.role == UserRole.SUPERVISOR:
+            return True
+        if role_lower in ("hr", "hr manager") and self.role == UserRole.HR:
             return True
         return any(r.name.lower() == role_lower for r in self.roles)
 
     def has_permission(self, permission_slug: str) -> bool:
         if self.is_superadmin:
             return True
-        perm_lower = permission_slug.lower()
+        perm_lower = (permission_slug or "").strip().lower()
         for r in self.roles:
             for p in r.permissions:
                 if p.slug.lower() == perm_lower:
                     return True
         # Admins by default have access to enterprise management modules
         if self.role == UserRole.ADMIN:
+            return True
+        # HR default enterprise HR capability scope
+        if self.role == UserRole.HR and perm_lower in {
+            "view_admin_dashboard", "view_ai_predictions",
+            "view_employees", "create_employees", "edit_employees",
+            "view_attendance", "manage_attendance", "view_breaks",
+            "view_leaves", "approve_leaves",
+            "view_payroll", "process_payroll", "manage_salaries",
+            "view_reports", "export_reports",
+            "view_expenses", "submit_expenses", "approve_expenses", "manage_expense_types",
+            "view_settings", "manage_departments",
+        }:
+            return True
+        # Supervisor / Manager default team-management capability scope
+        if self.role == UserRole.SUPERVISOR and perm_lower in {
+            "view_employees", "view_team",
+            "view_attendance", "view_breaks",
+            "view_leaves", "approve_leaves",
+            "view_reports", "view_ai_predictions",
+            "view_expenses", "submit_expenses", "approve_expenses",
+        }:
+            return True
+        # Standard Employee self-service capability scope
+        if self.role == UserRole.EMPLOYEE and perm_lower in {
+            "view_attendance", "manage_attendance", "view_breaks",
+            "view_leaves", "view_reports", "view_expenses", "submit_expenses",
+        }:
             return True
         return False
 
@@ -194,7 +271,8 @@ class Employee(db.Model):
     phone = Column(String(20))
     department_id = Column(Integer, ForeignKey("departments.id"), nullable=True)
     designation = Column(String(100))
-    company_name = Column(String(150), default="EBT System")
+    company_name = Column(String(150), default="HRMS360")
+    location = Column(String(120), default="Bengaluru", nullable=True)
     work_schedule_id = Column(Integer, ForeignKey("work_schedules.id"), nullable=True)
     status = Column(Enum(AccountStatus), default=AccountStatus.ACTIVE, nullable=False)
     date_joined = Column(DateTime, default=utcnow)
@@ -235,6 +313,7 @@ class Employee(db.Model):
             "department_id": self.department_id,
             "designation": self.designation,
             "company_name": self.company_name,
+            "location": self.location or (self.profile.work_location if self.profile else None),
             "work_schedule": self.work_schedule.name if self.work_schedule else None,
             "work_schedule_id": self.work_schedule_id,
             "status": self.status.value,
@@ -358,6 +437,7 @@ class Break(db.Model):
     end_time = Column(DateTime, nullable=True)
     duration_minutes = Column(Float, default=0.0)
     notes = Column(Text)
+    description = Column(String(500), nullable=True)
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     attendance = relationship("Attendance", back_populates="breaks")
@@ -815,6 +895,26 @@ class ExpenseCategory(str, PyEnum):
     OTHER = "other"
 
 
+class ExpenseType(db.Model):
+    """Master list of configurable Expense Types managed via Settings."""
+    __tablename__ = "expense_types"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(120), nullable=False, unique=True)
+    code = Column(String(40), nullable=True, unique=True)
+    description = Column(String(255), nullable=True)
+    category_slug = Column(String(40), default="other", nullable=False)
+    max_limit = Column(Float, nullable=True)
+    requires_receipt = Column(Boolean, default=True, nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
+
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<ExpenseType {self.name} active={self.is_active}>"
+
+
 class Expense(db.Model):
     """
     Employee Expense and Reimbursement records.
@@ -826,25 +926,94 @@ class Expense(db.Model):
     expense_number = Column(String(50), nullable=False, unique=True, index=True)
     employee_id = Column(Integer, ForeignKey("employees.id"), nullable=False, index=True)
 
+    expense_name = Column(String(180), nullable=True)
+    calendar_year_id = Column(Integer, ForeignKey("calendar_years.id"), nullable=True, index=True)
+    expense_type_id = Column(Integer, ForeignKey("expense_types.id"), nullable=True, index=True)
+
     category = Column(Enum(ExpenseCategory), default=ExpenseCategory.TRAVEL, nullable=False)
     amount = Column(Float, default=0.0, nullable=False)
+    approved_amount = Column(Float, nullable=True)
     expense_date = Column(db.Date, nullable=False)
     merchant = Column(String(150), nullable=True)
     description = Column(String(500), nullable=True)
+    receipt_path = Column(String(255), nullable=True)
+    receipt_filename = Column(String(255), nullable=True)
     status = Column(Enum(ExpenseStatus), default=ExpenseStatus.PENDING, nullable=False)
 
     approved_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     approved_at = Column(DateTime, nullable=True)
     reimbursed_at = Column(DateTime, nullable=True)
+    rejection_reason = Column(Text, nullable=True)
+    approval_notes = Column(Text, nullable=True)
+    submitted_at = Column(DateTime, default=utcnow, nullable=True)
 
     created_at = Column(DateTime, default=utcnow, nullable=False)
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
     employee = relationship("Employee", backref=db.backref("expenses", lazy="dynamic"))
     approver = relationship("User", foreign_keys=[approved_by_id])
+    calendar_year = relationship("CalendarYear", backref=db.backref("expenses", lazy="dynamic"))
+    expense_type = relationship("ExpenseType", backref=db.backref("expenses", lazy="dynamic"))
+
+    @property
+    def display_name(self):
+        return self.expense_name or (self.merchant or self.description or self.expense_number)
+
+    @property
+    def display_type(self):
+        if self.expense_type:
+            return self.expense_type.name
+        return self.category.value.replace("_", " ").title() if self.category else "Other"
 
     def __repr__(self):
         return f"<Expense {self.expense_number} emp={self.employee_id} amount={self.amount}>"
+
+
+class ExpenseApprovalLog(db.Model):
+    """Audit trail for every expense submission, approval, rejection, and reimbursement."""
+    __tablename__ = "expense_approval_logs"
+
+    id = Column(Integer, primary_key=True)
+    expense_id = Column(Integer, ForeignKey("expenses.id", ondelete="CASCADE"), nullable=False, index=True)
+    actor_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    action = Column(String(40), nullable=False)
+    previous_status = Column(String(30), nullable=True)
+    new_status = Column(String(30), nullable=False)
+    requested_amount = Column(Float, nullable=True)
+    approved_amount = Column(Float, nullable=True)
+    remarks = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    expense = relationship("Expense", backref=db.backref("approval_logs", lazy="dynamic", cascade="all, delete-orphan"))
+    actor = relationship("User", foreign_keys=[actor_user_id])
+
+
+class Notification(db.Model):
+    """In-app notification store for real-time enterprise activity updates."""
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(160), nullable=False)
+    message = Column(String(500), nullable=False)
+    category = Column(String(40), default="system", nullable=False)
+    link_url = Column(String(255), nullable=True)
+    is_read = Column(Boolean, default=False, nullable=False, index=True)
+    dedup_key = Column(String(120), nullable=True, index=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False, index=True)
+
+    user = relationship("User", backref=db.backref("notifications", lazy="dynamic", cascade="all, delete-orphan"))
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "title": self.title,
+            "message": self.message,
+            "category": self.category,
+            "link_url": self.link_url,
+            "is_read": bool(self.is_read),
+            "created_at": self.created_at.strftime("%d %b, %I:%M %p") if self.created_at else "",
+        }
 
 
 # ── RBAC & Super Admin Enterprise Models ────────────────────────────────────
@@ -1225,24 +1394,35 @@ class EmployeeProfile(db.Model):
     emergency_contact_phone = Column(String(30), nullable=True)
     emergency_contact_address = Column(Text, nullable=True)
 
-    # 4. Education & Experience
+    # 4. Education, Skills, Certifications & Work Experience
     highest_qualification = Column(String(150), nullable=True)
     institution_university = Column(String(200), nullable=True)
     graduation_year = Column(Integer, nullable=True)
+    education_details = Column(Text, nullable=True)
+    skills = Column(Text, nullable=True)
+    certifications = Column(Text, nullable=True)
     previous_company = Column(String(200), nullable=True)
     previous_designation = Column(String(150), nullable=True)
     total_experience_years = Column(Float, default=0.0, nullable=True)
+    work_experience_details = Column(Text, nullable=True)
 
-    # 5. Extended Employment Attributes
+    # 5. Address Components & Extended Employment Attributes
+    city = Column(String(100), nullable=True)
+    state = Column(String(100), nullable=True)
+    pincode = Column(String(20), nullable=True)
+    country = Column(String(80), default="India", nullable=True)
     employment_type = Column(String(50), default="Full-Time", nullable=True)  # Full-Time, Part-Time, Contract, Intern
     work_location = Column(String(100), default="Bengaluru", nullable=True)
     probation_end_date = Column(db.Date, nullable=True)
     confirmation_date = Column(db.Date, nullable=True)
 
-    # 6. Banking Detail Overrides (Encrypted at rest)
+    # 6. Banking Detail Overrides & Other Details (Encrypted at rest)
     account_holder_name = Column(String(150), nullable=True)
     bank_branch = Column(String(150), nullable=True)
     bank_account_encrypted = Column(String(255), nullable=True)
+    other_details = Column(Text, nullable=True)
+    onboarding_completed = Column(Boolean, default=False, nullable=False)
+    completion_percentage = Column(Integer, default=0, nullable=False)
 
     created_at = Column(DateTime, default=utcnow, nullable=False)
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
@@ -1299,6 +1479,38 @@ class EmployeeProfile(db.Model):
         from app.utils.crypto import mask_bank_account
         return mask_bank_account(self.bank_account_number)
 
+    def calculate_completion(self):
+        """
+        Compute completion across all 10 standard enterprise profile sections.
+        Returns dict with percentage, completed_count, total_sections, and section status list.
+        """
+        emp = self.employee
+        doc_count = emp.documents.count() if emp and hasattr(emp, "documents") else 0
+        salary = getattr(emp, "salary_structure", None) if emp else None
+
+        checks = [
+            ("personal", "1. Personal Information", bool(emp and emp.full_name and self.date_of_birth and self.gender)),
+            ("contact", "2. Contact Information", bool(emp and emp.email and (emp.phone or self.personal_phone))),
+            ("address", "3. Address & Location", bool((self.current_address or self.city) and (self.work_location or (emp and emp.location)))),
+            ("education", "4. Education Details", bool(self.highest_qualification and self.institution_university)),
+            ("skills", "5. Skills", bool(self.skills and self.skills.strip())),
+            ("certifications", "6. Certifications", bool(self.certifications and self.certifications.strip())),
+            ("experience", "7. Work Experience", bool(self.previous_company or (self.total_experience_years and self.total_experience_years > 0) or self.work_experience_details)),
+            ("emergency", "8. Emergency Contact", bool(self.emergency_contact_name and self.emergency_contact_phone)),
+            ("banking", "9. Bank & Other Details", bool((self.bank_account_encrypted or (salary and salary.account_number)) and (self.pan_number_encrypted or self.aadhaar_number_encrypted or self.other_details))),
+            ("documents", "10. Documents", doc_count > 0),
+        ]
+        completed_count = sum(1 for _, _, done in checks if done)
+        pct = int(round((completed_count / len(checks)) * 100))
+        self.completion_percentage = pct
+        self.onboarding_completed = completed_count >= 6
+        return {
+            "percentage": pct,
+            "completed_count": completed_count,
+            "total_sections": len(checks),
+            "sections": [{"key": k, "label": lbl, "completed": done} for k, lbl, done in checks],
+        }
+
     def to_dict(self, mask_sensitive=True):
         """Export dictionary representation; masks sensitive government identifiers by default."""
         return {
@@ -1331,6 +1543,82 @@ class EmployeeProfile(db.Model):
             "emergency_contact_phone": self.emergency_contact_phone,
             "emergency_contact_relation": self.emergency_contact_relation,
         }
+
+
+# ── Phase 2 Enterprise Engagement & Offer Letter Models ──────────────────────
+
+class OfferLetter(db.Model):
+    """Employee Offer Letter records (created/uploaded by Admin/HR, viewed/accepted by Employee)."""
+    __tablename__ = "offer_letters"
+
+    id = Column(Integer, primary_key=True)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(180), nullable=False)
+    position = Column(String(120), nullable=False)
+    department_name = Column(String(120), nullable=True)
+    joining_date = Column(db.Date, nullable=True)
+    ctc_amount = Column(Float, nullable=True)
+    file_path = Column(String(255), nullable=True)
+    file_name = Column(String(255), nullable=True)
+    status = Column(String(20), default="issued", nullable=False, index=True)
+    issued_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+    employee = relationship("Employee", backref=db.backref("offer_letters", lazy="dynamic", cascade="all, delete-orphan"))
+    issued_by = relationship("User", foreign_keys=[issued_by_id])
+
+    __table_args__ = (
+        db.CheckConstraint("status IN ('issued', 'viewed', 'accepted')", name="ck_offer_letters_status"),
+    )
+
+    def __repr__(self):
+        return f"<OfferLetter {self.title} emp={self.employee_id} status={self.status}>"
+
+
+class BirthdayTemplate(db.Model):
+    """Admin-authored Birthday Announcement Templates (employee-specific or global)."""
+    __tablename__ = "birthday_templates"
+
+    id = Column(Integer, primary_key=True)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="SET NULL"), nullable=True, index=True)
+    title = Column(String(160), nullable=False)
+    message = Column(Text, nullable=False)
+    theme_color = Column(String(30), default="#1E50D4", nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    employee = relationship("Employee", backref=db.backref("birthday_templates", lazy="dynamic"))
+    created_by = relationship("User", foreign_keys=[created_by_id])
+
+    def __repr__(self):
+        return f"<BirthdayTemplate {self.title} emp={self.employee_id}>"
+
+
+class BroadcastMessage(db.Model):
+    """Admin-published meeting announcements and company-wide broadcast messages."""
+    __tablename__ = "broadcast_messages"
+
+    id = Column(Integer, primary_key=True)
+    title = Column(String(180), nullable=False)
+    message = Column(Text, nullable=False)
+    category = Column(String(30), default="announcement", nullable=False, index=True)
+    meeting_date = Column(DateTime, nullable=True)
+    meeting_link = Column(String(255), nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False, index=True)
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False, index=True)
+
+    created_by = relationship("User", foreign_keys=[created_by_id])
+
+    __table_args__ = (
+        db.CheckConstraint("category IN ('meeting', 'announcement', 'urgent')", name="ck_broadcast_messages_category"),
+    )
+
+    def __repr__(self):
+        return f"<BroadcastMessage {self.title} cat={self.category}>"
+
 
 
 

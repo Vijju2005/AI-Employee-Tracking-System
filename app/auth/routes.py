@@ -21,7 +21,7 @@ from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
 from werkzeug.security import generate_password_hash, check_password_hash
 
 from app.extensions import db
-from app.models import User, UserRole, Employee, AccountStatus
+from app.models import User, UserRole, Employee, AccountStatus, Company
 from app.email import (
     send_verification_email,
     send_password_reset_email,
@@ -39,8 +39,10 @@ def _get_serializer():
 def _redirect_by_role(user):
     if user.is_superadmin:
         return redirect(url_for("superadmin.dashboard"))
-    if user.role == UserRole.ADMIN:
+    if user.role in (UserRole.ADMIN, UserRole.HR):
         return redirect(url_for("dashboard.admin_dashboard"))
+    if user.role == UserRole.SUPERVISOR:
+        return redirect(url_for("dashboard.supervisor_dashboard"))
     return redirect(url_for("dashboard.employee_dashboard"))
 
 
@@ -55,9 +57,14 @@ def login():
         return _redirect_by_role(current_user)
 
     error = None
+    try:
+        companies = Company.query.filter_by(status="active").order_by(Company.name).all()
+    except Exception:
+        companies = []
     if request.method == "POST":
         identifier = request.form.get("identifier", "").strip()
         password = request.form.get("password", "")
+        company_id_raw = request.form.get("company_id", "").strip()
         remember = request.form.get("remember") == "on"
 
         if not identifier or not password:
@@ -68,6 +75,10 @@ def login():
                 or User.query.filter_by(email=identifier).first()
             )
             if user and check_password_hash(user.password_hash, password):
+                if company_id_raw and company_id_raw.isdigit() and user.company_id and not user.is_superadmin:
+                    if int(company_id_raw) != user.company_id:
+                        error = "Selected company does not match your account."
+                        return render_template("auth/login.html", error=error, companies=companies)
                 if not user.is_active:
                     error = "Your account is disabled. Contact an administrator."
                 elif hasattr(user, "is_verified") and not user.is_verified:
@@ -105,7 +116,7 @@ def login():
             else:
                 error = "Invalid username/email or password."
 
-    return render_template("auth/login.html", error=error)
+    return render_template("auth/login.html", error=error, companies=companies)
 
 
 @auth_bp.route("/verify-otp", methods=["GET", "POST"])
@@ -246,7 +257,7 @@ def register():
                 employee_id=emp_code,
                 full_name=full_name,
                 email=email,
-                company_name="EBT Enterprise",
+                company_name="HRMS360",
                 designation="Team Member",
                 status=AccountStatus.ACTIVE,
                 user_id=new_user.id,

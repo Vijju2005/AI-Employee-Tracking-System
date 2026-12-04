@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}EBT System{% endblock %} | EBT System Enterprise Platform</title>
-  <meta name="description" content="EBT System — Enterprise Human Resource Management System. Manage your workforce, payroll, attendance, leave, and more.">
+  <title>{% block title %}HRMS360{% endblock %} | HRMS360 Enterprise Platform</title>
+  <meta name="description" content="HRMS360 — Human Resource Management System. Manage your workforce, payroll, attendance, leave, and expenses.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%230A1628'/%3E%3Ccircle cx='18' cy='12' r='5' fill='%2300C4D8'/%3E%3Cpath d='M9 28c0-5 18-5 18 0z' fill='%2338BDF8'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}?v=hrms360">
   <script src="https://unpkg.com/lucide@latest"></script>
   {% block extra_css %}{% endblock %}
 </head>
@@ -30,8 +31,8 @@
           </svg>
         </div>
         <div>
-          <span class="brand-name">EBT System</span>
-          <span class="brand-sub">Employee Break Tracking &amp; Prediction</span>
+          <span class="brand-name">HRMS360</span>
+          <span class="brand-sub">Human Resource Management System</span>
         </div>
       </div>
     </div>
@@ -57,16 +58,16 @@
         </a>
         <a href="{{ url_for('roles.index') }}" class="nav-item {% if 'roles' in (request.endpoint or '') %}active{% endif %}">
           <span class="nav-icon"><i data-lucide="shield-check"></i></span>
-          <span class="nav-label">Roles & RBAC</span>
+          <span class="nav-label">Roles &amp; RBAC</span>
         </a>
         <div class="sidebar-section-title" style="margin-top:0.5rem;">Corporate Operations</div>
       {% endif %}
 
-      {% if current_user.is_authenticated and current_user.is_admin %}
-        <!-- Dashboard -->
+      {% if current_user.is_authenticated and current_user.is_hr_or_admin %}
+        <!-- Dashboard (Admin / HR / Super Admin) -->
         <a href="{{ url_for('dashboard.admin_dashboard') }}" class="nav-item {% if request.endpoint in ('dashboard.admin_dashboard', 'dashboard.index') %}active{% endif %}">
           <span class="nav-icon"><i data-lucide="layout-dashboard"></i></span>
-          <span class="nav-label">Dashboard</span>
+          <span class="nav-label">{{ 'HR Dashboard' if current_user.is_hr and not current_user.is_admin else 'Dashboard' }}</span>
         </a>
 
         <!-- EMPLOYEE MANAGEMENT GROUP -->
@@ -106,6 +107,14 @@
           <span class="nav-icon"><i data-lucide="wallet"></i></span>
           <span class="nav-label">Payroll</span>
         </a>
+        <a href="{{ url_for('expenses.index') }}" class="nav-item {% if request.endpoint in ('expenses.index', 'expenses.submit_expense', 'expenses.detail') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="receipt"></i></span>
+          <span class="nav-label">Expenses</span>
+        </a>
+        <a href="{{ url_for('expenses.approvals_queue') }}" class="nav-item {% if request.endpoint == 'expenses.approvals_queue' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="check-square"></i></span>
+          <span class="nav-label">Expense Approvals</span>
+        </a>
         <a href="{{ url_for('ml.index') }}" class="nav-item {% if 'ml' in (request.endpoint or '') %}active{% endif %}">
           <span class="nav-icon"><i data-lucide="brain-circuit"></i></span>
           <span class="nav-label">AI Analytics</span>
@@ -121,10 +130,28 @@
           <span class="nav-icon"><i data-lucide="book-open-check"></i></span>
           <span class="nav-label">Company Policies</span>
         </a>
+        <a href="{{ url_for('offer_letters.index') }}" class="nav-item {% if 'offer_letters' in (request.endpoint or '') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="file-badge"></i></span>
+          <span class="nav-label">Offer Letters</span>
+        </a>
+        <a href="{{ url_for('engagement.birthdays') }}" class="nav-item {% if request.endpoint in ('engagement.birthdays', 'engagement.birthday_templates') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="cake"></i></span>
+          <span class="nav-label">Birthdays</span>
+        </a>
+        <a href="{{ url_for('engagement.broadcasts') }}" class="nav-item {% if request.endpoint == 'engagement.broadcasts' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="megaphone"></i></span>
+          <span class="nav-label">Broadcasts</span>
+        </a>
+        <a href="{{ url_for('employees.profile') }}" class="nav-item {% if request.endpoint == 'employees.profile' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="user-cog"></i></span>
+          <span class="nav-label">My Profile</span>
+        </a>
+        {% if current_user.is_admin and not current_user.is_superadmin %}
         <a href="{{ url_for('roles.index') }}" class="nav-item {% if 'roles' in (request.endpoint or '') %}active{% endif %}">
           <span class="nav-icon"><i data-lucide="shield-check"></i></span>
-          <span class="nav-label">Roles & Access</span>
+          <span class="nav-label">Roles &amp; Access</span>
         </a>
+        {% endif %}
 
         <!-- MORE GROUP -->
         <div class="sidebar-section-title" style="margin-top:0.75rem;">More</div>
@@ -132,15 +159,31 @@
           <span class="nav-icon"><i data-lucide="calendar-heart"></i></span>
           <span class="nav-label">Holidays</span>
         </a>
-        <a href="{{ url_for('holidays.calendar_years_list') }}" class="nav-item {% if request.endpoint == 'holidays.calendar_years_list' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="calendar-range"></i></span>
-          <span class="nav-label">Calendar Years</span>
+        <a href="{{ url_for('expenses.dashboard') }}" class="nav-item {% if request.endpoint == 'expenses.dashboard' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="bar-chart-3"></i></span>
+          <span class="nav-label">Expense Dashboard</span>
         </a>
         <a href="{{ url_for('reports.index') }}" class="nav-item {% if 'reports' in (request.endpoint or '') %}active{% endif %}">
           <span class="nav-icon"><i data-lucide="file-bar-chart-2"></i></span>
           <span class="nav-label">Reports</span>
         </a>
-        <a href="{{ url_for('employees.profile') }}" class="nav-item {% if request.endpoint == 'employees.profile' %}active{% endif %}">
+        <a href="{{ url_for('offer_letters.index') }}" class="nav-item {% if 'offer_letters' in (request.endpoint or '') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="file-badge"></i></span>
+          <span class="nav-label">Offer Letters</span>
+        </a>
+        <a href="{{ url_for('engagement.birthdays') }}" class="nav-item {% if request.endpoint in ('engagement.birthdays', 'engagement.birthday_templates') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="cake"></i></span>
+          <span class="nav-label">Birthdays</span>
+        </a>
+        <a href="{{ url_for('engagement.broadcasts') }}" class="nav-item {% if request.endpoint == 'engagement.broadcasts' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="megaphone"></i></span>
+          <span class="nav-label">Broadcasts</span>
+        </a>
+        <a href="{{ url_for('notifications.index') }}" class="nav-item {% if 'notifications' in (request.endpoint or '') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="bell"></i></span>
+          <span class="nav-label">Notifications</span>
+        </a>
+        <a href="{{ url_for('settings.index') }}" class="nav-item {% if 'settings' in (request.endpoint or '') or request.endpoint in ('holidays.calendar_years_list', 'expenses.expense_types_list') %}active{% endif %}">
           <span class="nav-icon"><i data-lucide="settings-2"></i></span>
           <span class="nav-label">Settings</span>
         </a>
@@ -149,8 +192,80 @@
           <span class="nav-label">Sign Out</span>
         </a>
 
+      {% elif current_user.is_authenticated and current_user.is_supervisor %}
+        <!-- Supervisor / Manager Navigation -->
+        <div class="sidebar-section-title" style="margin-top:0.25rem;color:#00C4D8;">Supervisor Workspace</div>
+        <a href="{{ url_for('dashboard.supervisor_dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard.supervisor_dashboard' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="layout-dashboard"></i></span>
+          <span class="nav-label">Team Dashboard</span>
+        </a>
+        <a href="{{ url_for('offer_letters.index') }}" class="nav-item {% if 'offer_letters' in (request.endpoint or '') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="file-badge"></i></span>
+          <span class="nav-label">Offer Letters</span>
+        </a>
+        <a href="{{ url_for('engagement.birthdays') }}" class="nav-item {% if request.endpoint in ('engagement.birthdays', 'engagement.birthday_templates') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="cake"></i></span>
+          <span class="nav-label">Birthdays</span>
+        </a>
+        <a href="{{ url_for('engagement.broadcasts') }}" class="nav-item {% if request.endpoint == 'engagement.broadcasts' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="megaphone"></i></span>
+          <span class="nav-label">Broadcasts</span>
+        </a>
+        <a href="{{ url_for('employees.profile') }}" class="nav-item {% if request.endpoint == 'employees.profile' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="user-cog"></i></span>
+          <span class="nav-label">My Profile</span>
+        </a>
+        <a href="{{ url_for('attendance.history') }}" class="nav-item {% if 'attendance' in (request.endpoint or '') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="calendar-check-2"></i></span>
+          <span class="nav-label">Attendance</span>
+        </a>
+        <a href="{{ url_for('breaks.index') }}" class="nav-item {% if 'breaks' in (request.endpoint or '') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="coffee"></i></span>
+          <span class="nav-label">Breaks</span>
+        </a>
+        <a href="{{ url_for('leave.index') }}" class="nav-item {% if 'leave' in (request.endpoint or '') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="plane-takeoff"></i></span>
+          <span class="nav-label">Leave Approvals</span>
+        </a>
+        <a href="{{ url_for('expenses.index') }}" class="nav-item {% if request.endpoint in ('expenses.index', 'expenses.submit_expense', 'expenses.detail') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="receipt"></i></span>
+          <span class="nav-label">Expenses</span>
+        </a>
+        <a href="{{ url_for('expenses.approvals_queue') }}" class="nav-item {% if request.endpoint == 'expenses.approvals_queue' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="check-square"></i></span>
+          <span class="nav-label">Expense Approvals</span>
+        </a>
+        <a href="{{ url_for('reports.index') }}" class="nav-item {% if 'reports' in (request.endpoint or '') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="file-bar-chart-2"></i></span>
+          <span class="nav-label">Reports</span>
+        </a>
+        <a href="{{ url_for('ml.index') }}" class="nav-item {% if 'ml' in (request.endpoint or '') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="sparkles"></i></span>
+          <span class="nav-label">AI Prediction</span>
+        </a>
+        <a href="{{ url_for('offer_letters.index') }}" class="nav-item {% if 'offer_letters' in (request.endpoint or '') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="file-badge"></i></span>
+          <span class="nav-label">Offer Letters</span>
+        </a>
+        <a href="{{ url_for('engagement.birthdays') }}" class="nav-item {% if request.endpoint in ('engagement.birthdays', 'engagement.birthday_templates') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="cake"></i></span>
+          <span class="nav-label">Birthdays</span>
+        </a>
+        <a href="{{ url_for('engagement.broadcasts') }}" class="nav-item {% if request.endpoint == 'engagement.broadcasts' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="megaphone"></i></span>
+          <span class="nav-label">Broadcasts</span>
+        </a>
+        <a href="{{ url_for('notifications.index') }}" class="nav-item {% if 'notifications' in (request.endpoint or '') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="bell"></i></span>
+          <span class="nav-label">Notifications</span>
+        </a>
+        <a href="{{ url_for('auth.logout') }}" class="nav-item nav-logout">
+          <span class="nav-icon"><i data-lucide="log-out"></i></span>
+          <span class="nav-label">Sign Out</span>
+        </a>
+
       {% elif current_user.is_authenticated %}
-        <!-- Employee Navigation -->
+        <!-- Standard Employee Navigation -->
         <div class="sidebar-section-title" style="margin-top:0.25rem;">My Workspace</div>
         <a href="{{ url_for('dashboard.employee_dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard.employee_dashboard' %}active{% endif %}">
           <span class="nav-icon"><i data-lucide="layout-dashboard"></i></span>
@@ -171,6 +286,10 @@
         <a href="{{ url_for('payroll.payslips_list') }}" class="nav-item {% if 'payslips' in (request.endpoint or '') %}active{% endif %}">
           <span class="nav-icon"><i data-lucide="wallet"></i></span>
           <span class="nav-label">My Payslips</span>
+        </a>
+        <a href="{{ url_for('expenses.index') }}" class="nav-item {% if 'expenses' in (request.endpoint or '') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="receipt"></i></span>
+          <span class="nav-label">My Expenses</span>
         </a>
 
         <div class="sidebar-section-title" style="margin-top:0.75rem;">Company</div>
@@ -194,9 +313,21 @@
           <span class="nav-icon"><i data-lucide="sparkles"></i></span>
           <span class="nav-label">AI Prediction</span>
         </a>
+        <a href="{{ url_for('offer_letters.index') }}" class="nav-item {% if 'offer_letters' in (request.endpoint or '') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="file-badge"></i></span>
+          <span class="nav-label">Offer Letters</span>
+        </a>
+        <a href="{{ url_for('engagement.birthdays') }}" class="nav-item {% if request.endpoint in ('engagement.birthdays', 'engagement.birthday_templates') %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="cake"></i></span>
+          <span class="nav-label">Birthdays</span>
+        </a>
+        <a href="{{ url_for('engagement.broadcasts') }}" class="nav-item {% if request.endpoint == 'engagement.broadcasts' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="megaphone"></i></span>
+          <span class="nav-label">Broadcasts</span>
+        </a>
         <a href="{{ url_for('employees.profile') }}" class="nav-item {% if request.endpoint == 'employees.profile' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="settings-2"></i></span>
-          <span class="nav-label">Settings</span>
+          <span class="nav-icon"><i data-lucide="user-cog"></i></span>
+          <span class="nav-label">My Profile</span>
         </a>
         <a href="{{ url_for('auth.logout') }}" class="nav-item nav-logout">
           <span class="nav-icon"><i data-lucide="log-out"></i></span>
@@ -211,11 +342,7 @@
         <div class="avatar">{{ current_user.username[0].upper() }}</div>
         <div class="sidebar-user-info">
           <div class="sidebar-user-name">{{ current_user.username }}</div>
-          <div class="sidebar-user-role">
-            {% if current_user.is_superadmin %}Super Admin
-            {% elif current_user.role.value == 'admin' %}Administrator
-            {% else %}{{ current_user.role.value|title }}{% endif %}
-          </div>
+          <div class="sidebar-user-role">{{ current_user.role_display }}</div>
         </div>
       </div>
       {% endif %}
@@ -234,7 +361,7 @@
           <i data-lucide="menu"></i>
         </button>
         <span class="topbar-title">
-          {% block topbar_title %}EBT System{% endblock %}
+          {% block topbar_title %}HRMS360{% endblock %}
         </span>
       </div>
       <div class="topbar-center">
@@ -246,27 +373,29 @@
       </div>
       <div class="topbar-right">
         <!-- Notification Bell -->
-        <div style="position:relative;" id="notifContainer">
+        <div style="position:relative;" id="notifContainer" data-csrf="{{ csrf_token() }}" data-list-url="{{ url_for('notifications.api_list') }}" data-read-all-url="{{ url_for('notifications.mark_all_read') }}" data-center-url="{{ url_for('notifications.index') }}">
           <button class="topbar-bell" id="notifBtn" aria-label="Notifications" title="Notifications">
             <i data-lucide="bell"></i>
-            <span class="topbar-bell-dot" style="position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;border:1.5px solid #FFFFFF;"></span>
+            <span id="notifUnreadBadge" style="{% if not unread_notifications_count %}display:none;{% endif %}position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#DC2626;color:#FFFFFF;font-size:0.65rem;font-weight:800;line-height:17px;text-align:center;border:1.5px solid #FFFFFF;">{{ unread_notifications_count or 0 }}</span>
           </button>
           <!-- Notification Dropdown -->
-          <div id="notifDropdown" style="display:none;position:absolute;top:calc(100% + 10px);right:0;width:320px;background:#FFFFFF;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);z-index:500;">
-            <div style="padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
-              <span style="font-weight:700;font-size:0.92rem;color:var(--navy);">Notifications</span>
-              <span class="badge badge-info" style="font-size:0.68rem;">System</span>
+          <div id="notifDropdown" style="display:none;position:absolute;top:calc(100% + 10px);right:0;width:340px;max-width:calc(100vw - 1.5rem);background:#FFFFFF;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);z-index:500;overflow:hidden;">
+            <div style="padding:0.85rem 1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:#F8FAFC;">
+              <span style="font-weight:700;font-size:0.9rem;color:var(--navy);">Notifications</span>
+              <div style="display:flex;gap:0.5rem;align-items:center;">
+                <button type="button" id="notifMarkAllBtn" style="background:none;border:none;color:#2563EB;font-size:0.75rem;font-weight:700;cursor:pointer;padding:0;">Mark all read</button>
+                <a href="{{ url_for('notifications.index') }}" style="font-size:0.75rem;color:#64748B;text-decoration:none;font-weight:600;">View all</a>
+              </div>
             </div>
-            <div style="padding:1.5rem;text-align:center;">
-              <i data-lucide="bell-off" style="width:28px;height:28px;color:var(--text-muted);margin-bottom:0.5rem;display:inline-block;"></i>
-              <p style="font-size:0.82rem;color:var(--text-muted);margin:0;">No new notifications</p>
+            <div id="notifDropdownList" style="max-height:300px;overflow-y:auto;">
+              <div style="padding:1.25rem;text-align:center;font-size:0.82rem;color:var(--text-muted);">Loading notifications...</div>
             </div>
           </div>
         </div>
 
         <!-- Calendar Quick Link -->
-        <a href="{{ url_for('holidays.index') }}" class="btn btn-icon-only" aria-label="Calendar" title="2026 Holiday Calendar" style="color:var(--text);display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;text-decoration:none;border:1px solid var(--border);background:var(--bg-subtle);">
-          <i data-lucide="calendar" style="width:17px;height:17px;"></i>
+        <a href="{{ url_for('holidays.index') }}" class="topbar-bell" aria-label="Calendar" title="2026 Holiday Calendar" style="text-decoration:none;">
+          <i data-lucide="calendar"></i>
         </a>
 
         {% if current_user.is_authenticated %}
@@ -278,11 +407,7 @@
             </div>
             <div style="display:flex;flex-direction:column;line-height:1.2;text-align:left;">
               <span style="font-weight:700;font-size:0.84rem;color:var(--navy);">{{ current_user.username|title }}</span>
-              <span style="font-size:0.72rem;color:var(--text-sec);">
-                {% if current_user.is_superadmin %}Super Admin
-                {% elif current_user.role.value == 'admin' %}Administrator
-                {% else %}{{ current_user.role.value|title }}{% endif %}
-              </span>
+              <span style="font-size:0.72rem;color:var(--text-sec);">{{ current_user.role_display }}</span>
             </div>
             <i data-lucide="chevron-down" style="width:14px;height:14px;color:var(--text-muted);"></i>
           </button>
@@ -290,7 +415,7 @@
           <div id="profileDropdown" style="display:none;position:absolute;top:calc(100% + 10px);right:0;width:220px;background:#FFFFFF;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);z-index:500;overflow:hidden;">
             <div style="padding:0.85rem 1.1rem;background:var(--bg);border-bottom:1px solid var(--border);">
               <div style="font-weight:700;font-size:0.88rem;color:var(--navy);">{{ current_user.username|title }}</div>
-              <div style="font-size:0.74rem;color:var(--text-muted);">{{ current_user.email if current_user.email else 'EBT System User' }}</div>
+              <div style="font-size:0.74rem;color:var(--text-muted);">{{ current_user.email if current_user.email else 'HRMS360 User' }}</div>
             </div>
             <div style="padding:0.5rem 0;">
               <a href="{{ url_for('employees.profile') }}" style="display:flex;align-items:center;gap:0.6rem;padding:0.65rem 1.1rem;font-size:0.84rem;color:var(--text);font-weight:500;text-decoration:none;transition:background var(--transition-fast);" onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background='none'">
@@ -337,7 +462,8 @@
 <div class="toast-stack" id="toastStack"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}?v=hrms360"></script>
+<script src="{{ url_for('static', filename='js/ebt-select.js') }}"></script>
 
 {% if current_user.is_authenticated and ms_until_6pm_ist is defined %}
 <script>

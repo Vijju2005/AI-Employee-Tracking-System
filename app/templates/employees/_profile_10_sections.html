@@ -1,0 +1,603 @@
+{# Shared 10-Section Comprehensive Employee Profile Partial
+   Expects: employee, profile, documents, salary (optional), managers (optional), next_target ('onboarding'|'view'|'profile')
+#}
+{% set target_val = next_target|default('profile') %}
+{% set can_admin_edit = current_user.is_hr_or_admin %}
+
+<!-- 1. Personal Information -->
+<div class="profile-tab-content" id="tab-content-personal">
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
+      <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:0.5rem;">
+        <i data-lucide="user" style="color:var(--blue);"></i>
+        <span>1. Personal Information</span>
+      </h3>
+      <span class="badge badge-success">Editable</span>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('employees.update_employee_profile_sections', emp_id=employee.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="section" value="personal"/>
+        <input type="hidden" name="next_target" value="{{ target_val }}"/>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:1.15rem;margin-bottom:1.25rem;">
+          <div>
+            <label class="form-label">Full Legal Name</label>
+            <input type="text" class="form-control" value="{{ employee.full_name }}" readonly style="background:#F8FAFC;font-weight:600;"/>
+          </div>
+          <div>
+            <label class="form-label">Employee ID</label>
+            <input type="text" class="form-control" value="{{ employee.employee_id }}" readonly style="background:#F8FAFC;font-weight:700;"/>
+          </div>
+          <div>
+            <label class="form-label">Date of Birth</label>
+            <input type="date" name="date_of_birth" class="form-control" value="{{ profile.date_of_birth.strftime('%Y-%m-%d') if profile and profile.date_of_birth else '' }}"/>
+          </div>
+          <div>
+            <label class="form-label">Gender</label>
+            <select name="gender" class="form-control">
+              <option value="">Select Gender</option>
+              <option value="Male" {% if profile and profile.gender == 'Male' %}selected{% endif %}>Male</option>
+              <option value="Female" {% if profile and profile.gender == 'Female' %}selected{% endif %}>Female</option>
+              <option value="Other" {% if profile and profile.gender == 'Other' %}selected{% endif %}>Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Marital Status</label>
+            <select name="marital_status" class="form-control">
+              <option value="">Select Marital Status</option>
+              <option value="Single" {% if profile and profile.marital_status == 'Single' %}selected{% endif %}>Single</option>
+              <option value="Married" {% if profile and profile.marital_status == 'Married' %}selected{% endif %}>Married</option>
+              <option value="Divorced" {% if profile and profile.marital_status == 'Divorced' %}selected{% endif %}>Divorced</option>
+              <option value="Widowed" {% if profile and profile.marital_status == 'Widowed' %}selected{% endif %}>Widowed</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Blood Group</label>
+            <select name="blood_group" class="form-control">
+              <option value="">Select Blood Group</option>
+              {% for bg in ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] %}
+              <option value="{{ bg }}" {% if profile and profile.blood_group == bg %}selected{% endif %}>{{ bg }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Nationality</label>
+            <input type="text" name="nationality" class="form-control" value="{{ profile.nationality if profile else 'Indian' }}" placeholder="Indian"/>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="save"></i>
+            <span>Save Personal Information</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 2. Contact Information -->
+<div class="profile-tab-content" id="tab-content-contact" style="display:none;">
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
+      <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:0.5rem;">
+        <i data-lucide="phone-call" style="color:var(--blue);"></i>
+        <span>2. Contact Information</span>
+      </h3>
+      <span class="badge badge-success">Editable</span>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('employees.update_employee_profile_sections', emp_id=employee.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="section" value="contact"/>
+        <input type="hidden" name="next_target" value="{{ target_val }}"/>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:1.15rem;margin-bottom:1.25rem;">
+          <div>
+            <label class="form-label">Official Corporate Email</label>
+            <input type="email" class="form-control" value="{{ employee.email }}" readonly style="background:#F8FAFC;"/>
+          </div>
+          <div>
+            <label class="form-label">Personal Email</label>
+            <input type="email" name="personal_email" class="form-control" value="{{ profile.personal_email or '' if profile else '' }}" placeholder="personal@gmail.com"/>
+          </div>
+          <div>
+            <label class="form-label">Corporate Phone / Primary Mobile</label>
+            <input type="text" name="phone" class="form-control" value="{{ employee.phone or '' }}" placeholder="+91 98765 43210"/>
+          </div>
+          <div>
+            <label class="form-label">Alternate Personal Mobile</label>
+            <input type="text" name="personal_phone" class="form-control" value="{{ profile.personal_phone or '' if profile else '' }}" placeholder="+91 98765 00000"/>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="save"></i>
+            <span>Save Contact Information</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 3. Address and Location -->
+<div class="profile-tab-content" id="tab-content-address" style="display:none;">
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
+      <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:0.5rem;">
+        <i data-lucide="map-pin" style="color:var(--blue);"></i>
+        <span>3. Address &amp; Location</span>
+      </h3>
+      <span class="badge badge-success">Editable</span>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('employees.update_employee_profile_sections', emp_id=employee.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="section" value="address"/>
+        <input type="hidden" name="next_target" value="{{ target_val }}"/>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:1.15rem;margin-bottom:1.15rem;">
+          <div>
+            <label class="form-label">Work Location / Office Branch</label>
+            <input type="text" name="work_location" class="form-control" value="{{ profile.work_location or employee.location or 'Bengaluru' }}" placeholder="e.g. Bengaluru, Mumbai, Remote"/>
+          </div>
+          <div>
+            <label class="form-label">City</label>
+            <input type="text" name="city" class="form-control" value="{{ profile.city or '' if profile else '' }}" placeholder="City"/>
+          </div>
+          <div>
+            <label class="form-label">State</label>
+            <input type="text" name="state" class="form-control" value="{{ profile.state or '' if profile else '' }}" placeholder="State"/>
+          </div>
+          <div>
+            <label class="form-label">PIN / Postal Code</label>
+            <input type="text" name="pincode" class="form-control" value="{{ profile.pincode or '' if profile else '' }}" placeholder="e.g. 560001"/>
+          </div>
+          <div>
+            <label class="form-label">Country</label>
+            <input type="text" name="country" class="form-control" value="{{ profile.country or 'India' if profile else 'India' }}"/>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:1.15rem;margin-bottom:1.25rem;">
+          <div>
+            <label class="form-label">Current Residential Address</label>
+            <textarea name="current_address" class="form-control" rows="3" placeholder="Flat, Street, Locality, City">{{ profile.current_address or '' if profile else '' }}</textarea>
+          </div>
+          <div>
+            <label class="form-label">Permanent Address</label>
+            <textarea name="permanent_address" class="form-control" rows="3" placeholder="Permanent residence address">{{ profile.permanent_address or '' if profile else '' }}</textarea>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="save"></i>
+            <span>Save Address &amp; Location</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 4. Education Details -->
+<div class="profile-tab-content" id="tab-content-education" style="display:none;">
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
+      <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:0.5rem;">
+        <i data-lucide="graduation-cap" style="color:var(--blue);"></i>
+        <span>4. Education Details</span>
+      </h3>
+      <span class="badge badge-success">Editable</span>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('employees.update_employee_profile_sections', emp_id=employee.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="section" value="education"/>
+        <input type="hidden" name="next_target" value="{{ target_val }}"/>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:1.15rem;margin-bottom:1.15rem;">
+          <div>
+            <label class="form-label">Highest Qualification</label>
+            <input type="text" name="highest_qualification" class="form-control" value="{{ profile.highest_qualification or '' if profile else '' }}" placeholder="e.g. B.Tech Computer Science, MBA"/>
+          </div>
+          <div>
+            <label class="form-label">Institution / University</label>
+            <input type="text" name="institution_university" class="form-control" value="{{ profile.institution_university or '' if profile else '' }}" placeholder="University / College Name"/>
+          </div>
+          <div>
+            <label class="form-label">Graduation Year</label>
+            <input type="number" name="graduation_year" class="form-control" min="1950" max="2035" value="{{ profile.graduation_year or '' if profile else '' }}" placeholder="e.g. 2022"/>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:1.25rem;">
+          <label class="form-label">Additional Academic Qualifications / Specialization</label>
+          <textarea name="education_details" class="form-control" rows="2" placeholder="Additional degrees, honors, or academic coursework">{{ profile.education_details or '' if profile else '' }}</textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="save"></i>
+            <span>Save Education Details</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 5. Skills -->
+<div class="profile-tab-content" id="tab-content-skills" style="display:none;">
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
+      <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:0.5rem;">
+        <i data-lucide="cpu" style="color:var(--blue);"></i>
+        <span>5. Skills &amp; Core Competencies</span>
+      </h3>
+      <span class="badge badge-success">Editable</span>
+    </div>
+    <div class="card-body">
+      {% if profile and profile.skills %}
+      <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:1rem;">
+        {% for sk in profile.skills.split(',') %}
+          {% if sk.strip() %}
+          <span style="display:inline-flex;align-items:center;gap:0.3rem;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:0.25rem 0.65rem;border-radius:999px;font-size:0.78rem;font-weight:700;">
+            <i data-lucide="check" style="width:12px;height:12px;"></i> {{ sk.strip() }}
+          </span>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+      <form method="POST" action="{{ url_for('employees.update_employee_profile_sections', emp_id=employee.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="section" value="skills"/>
+        <input type="hidden" name="next_target" value="{{ target_val }}"/>
+
+        <div class="form-group" style="margin-bottom:1.25rem;">
+          <label class="form-label">Technical &amp; Functional Skills (comma-separated)</label>
+          <textarea name="skills" class="form-control" rows="3" placeholder="e.g. Python, Flask, SQL, Workforce Analytics, Project Management">{{ profile.skills or '' if profile else '' }}</textarea>
+          <small class="form-hint">Separate multiple skills with commas for clean skill badges.</small>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="save"></i>
+            <span>Save Skills</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 6. Certifications -->
+<div class="profile-tab-content" id="tab-content-certifications" style="display:none;">
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
+      <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:0.5rem;">
+        <i data-lucide="award" style="color:var(--blue);"></i>
+        <span>6. Certifications &amp; Credentials</span>
+      </h3>
+      <span class="badge badge-success">Editable</span>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('employees.update_employee_profile_sections', emp_id=employee.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="section" value="certifications"/>
+        <input type="hidden" name="next_target" value="{{ target_val }}"/>
+
+        <div class="form-group" style="margin-bottom:1.25rem;">
+          <label class="form-label">Professional Certifications (one per line with Issuer &amp; Year)</label>
+          <textarea name="certifications" class="form-control" rows="4" placeholder="e.g. AWS Certified Developer — Amazon Web Services (2025)&#10;SHRM Certified Professional — SHRM (2024)">{{ profile.certifications or '' if profile else '' }}</textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="save"></i>
+            <span>Save Certifications</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 7. Work Experience -->
+<div class="profile-tab-content" id="tab-content-experience" style="display:none;">
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
+      <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:0.5rem;">
+        <i data-lucide="briefcase" style="color:var(--blue);"></i>
+        <span>7. Work Experience</span>
+      </h3>
+      <span class="badge badge-success">Editable</span>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('employees.update_employee_profile_sections', emp_id=employee.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="section" value="experience"/>
+        <input type="hidden" name="next_target" value="{{ target_val }}"/>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:1.15rem;margin-bottom:1.15rem;">
+          <div>
+            <label class="form-label">Previous Employer / Company</label>
+            <input type="text" name="previous_company" class="form-control" value="{{ profile.previous_company or '' if profile else '' }}" placeholder="Previous Company Name"/>
+          </div>
+          <div>
+            <label class="form-label">Previous Designation / Role</label>
+            <input type="text" name="previous_designation" class="form-control" value="{{ profile.previous_designation or '' if profile else '' }}" placeholder="Role held"/>
+          </div>
+          <div>
+            <label class="form-label">Total Experience (Years)</label>
+            <input type="number" step="0.5" min="0" max="70" name="total_experience_years" class="form-control" value="{{ profile.total_experience_years or 0 }}" placeholder="e.g. 3.5"/>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:1.25rem;">
+          <label class="form-label">Work Experience Summary / Responsibilities</label>
+          <textarea name="work_experience_details" class="form-control" rows="3" placeholder="Key roles, projects, and tenure details">{{ profile.work_experience_details or '' if profile else '' }}</textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="save"></i>
+            <span>Save Work Experience</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 8. Emergency Contact -->
+<div class="profile-tab-content" id="tab-content-emergency" style="display:none;">
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
+      <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:0.5rem;">
+        <i data-lucide="heart-pulse" style="color:var(--blue);"></i>
+        <span>8. Emergency Contact &amp; Family Details</span>
+      </h3>
+      <span class="badge badge-success">Editable</span>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('employees.update_employee_profile_sections', emp_id=employee.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="section" value="emergency"/>
+        <input type="hidden" name="next_target" value="{{ target_val }}"/>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:1.15rem;margin-bottom:1.15rem;">
+          <div>
+            <label class="form-label">Emergency Contact Name</label>
+            <input type="text" name="emergency_contact_name" class="form-control" value="{{ profile.emergency_contact_name or '' if profile else '' }}" placeholder="Full name"/>
+          </div>
+          <div>
+            <label class="form-label">Relationship</label>
+            <input type="text" name="emergency_contact_relation" class="form-control" value="{{ profile.emergency_contact_relation or '' if profile else '' }}" placeholder="e.g. Spouse, Parent, Sibling"/>
+          </div>
+          <div>
+            <label class="form-label">Emergency Contact Phone</label>
+            <input type="text" name="emergency_contact_phone" class="form-control" value="{{ profile.emergency_contact_phone or '' if profile else '' }}" placeholder="+91 98765 11111"/>
+          </div>
+          <div>
+            <label class="form-label">Father's Name</label>
+            <input type="text" name="father_name" class="form-control" value="{{ profile.father_name or '' if profile else '' }}"/>
+          </div>
+          <div>
+            <label class="form-label">Mother's Name</label>
+            <input type="text" name="mother_name" class="form-control" value="{{ profile.mother_name or '' if profile else '' }}"/>
+          </div>
+          <div>
+            <label class="form-label">Spouse Name</label>
+            <input type="text" name="spouse_name" class="form-control" value="{{ profile.spouse_name or '' if profile else '' }}"/>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:1.25rem;">
+          <label class="form-label">Emergency Contact Address</label>
+          <textarea name="emergency_contact_address" class="form-control" rows="2" placeholder="Emergency contact address">{{ profile.emergency_contact_address or '' if profile else '' }}</textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="save"></i>
+            <span>Save Emergency Contact</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 9. Bank & Other Relevant Details (includes Identity & Govt + Employment Hierarchy) -->
+<div class="profile-tab-content" id="tab-content-banking" style="display:none;">
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
+      <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:0.5rem;">
+        <i data-lucide="landmark" style="color:var(--blue);"></i>
+        <span>9. Bank, Statutory Identity &amp; Other Relevant Details</span>
+      </h3>
+      <span class="badge badge-{{ 'primary' if can_admin_edit else 'secondary' }}">{{ 'HR / Admin Editable (Encrypted)' if can_admin_edit else 'Encrypted & Masked (HR Governed)' }}</span>
+    </div>
+    <div class="card-body">
+      {% if can_admin_edit %}
+      <form method="POST" action="{{ url_for('employees.update_employee_profile_sections', emp_id=employee.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="section" value="banking"/>
+        <input type="hidden" name="next_target" value="{{ target_val }}"/>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));gap:1.15rem;margin-bottom:1.15rem;">
+          <div>
+            <label class="form-label">Account Holder Name</label>
+            <input type="text" name="account_holder_name" class="form-control" value="{{ profile.account_holder_name or employee.full_name }}"/>
+          </div>
+          <div>
+            <label class="form-label">Bank Name</label>
+            <input type="text" name="bank_name" class="form-control" value="{{ salary.bank_name if salary else '' }}" placeholder="e.g. HDFC Bank"/>
+          </div>
+          <div>
+            <label class="form-label">Bank Branch</label>
+            <input type="text" name="bank_branch" class="form-control" value="{{ profile.bank_branch or '' if profile else '' }}" placeholder="Branch name"/>
+          </div>
+          <div>
+            <label class="form-label">Bank Account Number</label>
+            <input type="text" name="account_number" class="form-control" value="{{ profile.bank_account_number or (salary.account_number if salary else '') }}" placeholder="Account number"/>
+            <small class="form-hint">Masked display: <strong>{{ profile.bank_account_masked }}</strong></small>
+          </div>
+          <div>
+            <label class="form-label">IFSC Code</label>
+            <input type="text" name="ifsc_code" class="form-control" value="{{ salary.ifsc_code if salary else '' }}" placeholder="e.g. HDFC0001234" style="text-transform:uppercase;"/>
+          </div>
+          <div>
+            <label class="form-label">PAN Number</label>
+            <input type="text" name="pan_number" class="form-control" value="{{ profile.pan_number }}" placeholder="ABCDE1234F" maxlength="10" style="text-transform:uppercase;"/>
+            <small class="form-hint">Masked: <strong>{{ profile.pan_masked }}</strong></small>
+          </div>
+          <div>
+            <label class="form-label">Aadhaar Number</label>
+            <input type="text" name="aadhaar_number" class="form-control" value="{{ profile.aadhaar_number }}" placeholder="12-digit Aadhaar" maxlength="14"/>
+            <small class="form-hint">Masked: <strong>{{ profile.aadhaar_masked }}</strong></small>
+          </div>
+          <div>
+            <label class="form-label">UAN Number</label>
+            <input type="text" name="uan_number" class="form-control" value="{{ profile.uan_number or '' if profile else '' }}"/>
+          </div>
+          <div>
+            <label class="form-label">PF Account Number</label>
+            <input type="text" name="pf_account_number" class="form-control" value="{{ profile.pf_account_number or '' if profile else '' }}"/>
+          </div>
+          <div>
+            <label class="form-label">ESIC Number</label>
+            <input type="text" name="esic_number" class="form-control" value="{{ profile.esic_number or '' if profile else '' }}"/>
+          </div>
+          <div>
+            <label class="form-label">Employment Type</label>
+            <select name="employment_type" class="form-control">
+              {% for et in ['Full-Time', 'Part-Time', 'Contract', 'Intern'] %}
+              <option value="{{ et }}" {% if profile and profile.employment_type == et %}selected{% endif %}>{{ et }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% if managers is defined %}
+          <div>
+            <label class="form-label">Reporting Supervisor / Manager</label>
+            <select name="manager_id" class="form-control searchable-select">
+              <option value="">No Reporting Manager</option>
+              {% for mgr in managers %}
+              <option value="{{ mgr.id }}" {% if employee.manager_id == mgr.id %}selected{% endif %}>{{ mgr.full_name }} ({{ mgr.employee_id }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% endif %}
+        </div>
+        <div class="form-group" style="margin-bottom:1.25rem;">
+          <label class="form-label">Other Relevant Onboarding Details / Remarks</label>
+          <textarea name="other_details" class="form-control" rows="2" placeholder="Asset allocation, medical insurance ID, or onboarding notes">{{ profile.other_details or '' if profile else '' }}</textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="save"></i>
+            <span>Save Bank &amp; Statutory Details</span>
+          </button>
+        </div>
+      </form>
+      {% else %}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:1rem;">
+        <div style="background:#F8FAFC;padding:1rem;border-radius:8px;border:1px solid #E2E8F0;">
+          <div style="font-size:0.72rem;font-weight:700;color:var(--text-sec);text-transform:uppercase;">Bank Account</div>
+          <div style="font-size:1rem;font-weight:800;color:var(--navy);margin-top:0.25rem;">{{ profile.bank_account_masked or 'Not Recorded' }}</div>
+        </div>
+        <div style="background:#F8FAFC;padding:1rem;border-radius:8px;border:1px solid #E2E8F0;">
+          <div style="font-size:0.72rem;font-weight:700;color:var(--text-sec);text-transform:uppercase;">PAN Number</div>
+          <div style="font-size:1rem;font-weight:800;color:var(--navy);margin-top:0.25rem;">{{ profile.pan_masked or 'Not Recorded' }}</div>
+        </div>
+        <div style="background:#F8FAFC;padding:1rem;border-radius:8px;border:1px solid #E2E8F0;">
+          <div style="font-size:0.72rem;font-weight:700;color:var(--text-sec);text-transform:uppercase;">Aadhaar Number</div>
+          <div style="font-size:1rem;font-weight:800;color:var(--navy);margin-top:0.25rem;">{{ profile.aadhaar_masked or 'Not Recorded' }}</div>
+        </div>
+      </div>
+      <div style="margin-top:1rem;padding:0.85rem 1rem;background:#F8FAFC;border-radius:8px;border:1px solid #E2E8F0;display:flex;align-items:center;gap:0.75rem;">
+        <i data-lucide="lock" style="width:18px;height:18px;color:var(--blue);flex-shrink:0;"></i>
+        <div style="font-size:0.8rem;color:var(--text-sec);">
+          <strong>Security Notice:</strong> Banking, Identity &amp; Govt statutory numbers, salary, and role settings are governed by HR administration and masked for your security.
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- 10. Documents -->
+<div class="profile-tab-content" id="tab-content-documents" style="display:none;">
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
+      <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:0.5rem;">
+        <i data-lucide="folder-check" style="color:var(--blue);"></i>
+        <span>10. Employee Documents ({{ documents|length }})</span>
+      </h3>
+      <a href="{{ url_for('employees.documents_list', emp_id=employee.id) }}" class="btn btn-sm btn-outline-navy">Open Document Center</a>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('employees.upload_document') }}" enctype="multipart/form-data" style="background:#F8FAFC;padding:1rem;border-radius:10px;border:1px solid #E2E8F0;margin-bottom:1.25rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        {% if can_admin_edit %}
+        <input type="hidden" name="employee_id" value="{{ employee.id }}"/>
+        {% endif %}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));gap:0.85rem;align-items:end;">
+          <div>
+            <label class="form-label">Document Title</label>
+            <input type="text" name="document_name" class="form-control" placeholder="e.g. Offer Letter, ID Proof" required/>
+          </div>
+          <div>
+            <label class="form-label">Document Type</label>
+            <select name="document_type" class="form-control">
+              <option value="Offer Letter">Offer Letter</option>
+              <option value="ID Proof">ID Proof</option>
+              <option value="Address Proof">Address Proof</option>
+              <option value="Certification">Certification</option>
+              <option value="Experience Letter">Experience Letter</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">File (PDF/JPG/PNG/DOCX, max 5MB)</label>
+            <input type="file" name="document_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.docx" required/>
+          </div>
+          <div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">
+              <i data-lucide="upload"></i>
+              <span>Upload Document</span>
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Document Name</th>
+              <th>Type</th>
+              <th>Status</th>
+              <th>Uploaded On</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in documents %}
+            <tr>
+              <td><strong>{{ d.document_name }}</strong></td>
+              <td><span class="badge badge-info">{{ d.document_type }}</span></td>
+              <td><span class="badge badge-success">{{ d.status }}</span></td>
+              <td>{{ d.created_at.strftime('%d %b %Y') if d.created_at else '—' }}</td>
+              <td>
+                <a href="{{ url_for('employees.download_document', doc_id=d.id) }}" class="btn btn-sm btn-outline-navy">
+                  <i data-lucide="download"></i> Download
+                </a>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5" style="text-align:center;padding:1.5rem;color:var(--text-muted);">No documents uploaded yet.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>

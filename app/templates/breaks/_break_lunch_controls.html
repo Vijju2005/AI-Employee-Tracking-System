@@ -1,0 +1,63 @@
+{% if attendance and not attendance.check_out %}
+  {% if not active_break %}
+    <form id="breakStartForm" method="POST" action="{{ url_for('breaks.start') }}"
+          style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;"
+          onsubmit="return ebtConfirmBreakForm(this, 'Start Break Confirmation', 'Are you sure you want to start a ' + (this.category.value || 'Break') + ' break now?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <select name="category" class="form-control" style="width:auto;min-width:115px;padding:0.5rem 0.7rem;border-radius:var(--radius-sm);background:#FFFFFF;" aria-label="Break Category">
+        <option value="Tea">Tea</option>
+        <option value="Coffee">Coffee</option>
+        <option value="Personal">Personal</option>
+        <option value="Other">Other</option>
+      </select>
+      <input type="text" name="description" class="form-control" maxlength="500" placeholder="Break note (optional)..." style="width:auto;min-width:155px;padding:0.5rem 0.7rem;border-radius:var(--radius-sm);background:#FFFFFF;" aria-label="Break Description"/>
+      <button type="submit" id="btnStartBreak" class="btn btn-warning">
+        <i data-lucide="coffee"></i>
+        <span>Start Break</span>
+      </button>
+    </form>
+
+    <form id="lunchStartForm" method="POST" action="{{ url_for('breaks.start') }}" style="display:inline-flex;gap:0.45rem;align-items:center;flex-wrap:wrap;margin:0;"
+          onsubmit="return ebtConfirmBreakForm(this, 'Start Lunch Confirmation', 'Are you sure you want to start your Lunch break now?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <input type="hidden" name="category" value="Lunch"/>
+      <input type="text" name="description" class="form-control" maxlength="500" placeholder="Lunch note (optional)..." style="width:auto;min-width:155px;padding:0.5rem 0.7rem;border-radius:var(--radius-sm);background:#FFFFFF;" aria-label="Lunch Description"/>
+      <button type="submit" id="btnStartLunch" class="btn btn-info" style="background:#0284C7;border-color:#0284C7;color:#FFFFFF;">
+        <i data-lucide="utensils"></i>
+        <span>Start Lunch</span>
+      </button>
+    </form>
+  {% else %}
+    <form id="breakEndForm" method="POST" action="{{ url_for('breaks.end', break_id=active_break.id) }}" style="display:inline-flex;margin:0;"
+          onsubmit="return ebtConfirmBreakForm(this, 'End {{ active_break.category.value }} Confirmation', 'Are you sure you want to end your {{ active_break.category.value }} break and resume work?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <button type="submit" id="btnEndBreakOrLunch" class="btn btn-danger">
+        <i data-lucide="square"></i>
+        <span>{{ 'End Lunch' if active_break.category.value == 'Lunch' else 'End Break (' ~ active_break.category.value ~ ')' }}</span>
+      </button>
+    </form>
+  {% endif %}
+{% endif %}
+
+<script>
+if (typeof window.ebtConfirmBreakForm !== 'function') {
+  window.ebtConfirmBreakForm = function(formEl, title, message) {
+    if (formEl.dataset.confirmed === '1') {
+      return true;
+    }
+    if (window.EBTSystem && typeof window.EBTSystem.confirm === 'function') {
+      window.EBTSystem.confirm({
+        title: title,
+        message: message,
+        type: 'info',
+        onConfirm: function() {
+          formEl.dataset.confirmed = '1';
+          formEl.submit();
+        }
+      });
+      return false;
+    }
+    return true;
+  };
+}
+</script>

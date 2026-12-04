@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Expense Types | Settings{% endblock %}
+{% block topbar_title %}Expense Types Configuration{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <a href="{{ url_for('settings.index') }}">Settings</a>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">Expense Types</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="tags" style="color:var(--blue);"></i> <span>Expense Types Management</span></h1>
+    <p>Configure allowable expense categories, receipt policies, and reimbursement caps.</p>
+  </div>
+  <a href="{{ url_for('settings.index') }}" class="btn btn-outline-navy">Back to Settings</a>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 340px;gap:1.25rem;align-items:start;" class="responsive-split">
+  <div class="card">
+    <div class="card-header"><h3>Configured Expense Types ({{ expense_types|length }})</h3></div>
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead><tr><th>Code</th><th>Name</th><th>Category</th><th>Max Limit</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for et in expense_types %}
+          <tr>
+            <td><strong>{{ et.code or '—' }}</strong></td>
+            <td>
+              <div style="font-weight:700;color:var(--navy);">{{ et.name }}</div>
+              <div style="font-size:0.75rem;color:var(--text-muted);">{{ et.description or '' }}</div>
+            </td>
+            <td>{{ et.category_slug|replace('_',' ')|title }}</td>
+            <td>{{ '₹%.0f'|format(et.max_limit) if et.max_limit else 'No Limit' }}</td>
+            <td><span class="badge badge-{{ 'success' if et.is_active else 'secondary' }}">{{ 'Active' if et.is_active else 'Inactive' }}</span></td>
+            <td>
+              <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-outline-navy" onclick="editExpType('{{ et.id }}', '{{ et.name|e }}', '{{ et.code or '' }}', '{{ et.description|e }}', '{{ et.category_slug }}', '{{ et.max_limit or '' }}', {{ 'true' if et.requires_receipt else 'false' }})">Edit</button>
+                <form method="POST" action="{{ url_for('expenses.toggle_expense_type', type_id=et.id) }}" style="margin:0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                  <button type="submit" class="btn btn-sm btn-outline-navy">{{ 'Deactivate' if et.is_active else 'Activate' }}</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);">No expense types configured.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3 id="expTypeFormTitle">Add Expense Type</h3></div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('expenses.save_expense_type') }}" id="expTypeForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="type_id" id="et_type_id" value=""/>
+        <div class="form-group">
+          <label class="form-label">Expense Type Name <span class="req">*</span></label>
+          <input type="text" name="name" id="et_name" class="form-control" required placeholder="e.g., Relocation Allowance"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Short Code</label>
+          <input type="text" name="code" id="et_code" class="form-control" placeholder="e.g., REL" maxlength="20"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Reporting Category</label>
+          <select name="category_slug" id="et_category_slug" class="form-control">
+            {% for slug, label in categories %}
+            <option value="{{ slug }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Max Limit (INR)</label>
+          <input type="number" name="max_limit" id="et_max_limit" class="form-control" step="1" min="0" placeholder="Optional cap"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea name="description" id="et_description" class="form-control" rows="2"></textarea>
+        </div>
+        <div class="form-group" style="display:flex;align-items:center;gap:0.5rem;">
+          <input type="checkbox" name="requires_receipt" id="et_requires_receipt" checked/>
+          <label for="et_requires_receipt" style="margin:0;font-size:0.85rem;font-weight:600;">Requires Receipt Document</label>
+        </div>
+        <div style="display:flex;gap:0.5rem;">
+          <button type="submit" class="btn btn-primary" style="flex:1;">Save Expense Type</button>
+          <button type="button" class="btn btn-outline-navy" onclick="resetExpTypeForm()">Reset</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function editExpType(id, name, code, desc, cat, limit, reqRcpt) {
+  document.getElementById('expTypeFormTitle').textContent = 'Edit Expense Type';
+  document.getElementById('et_type_id').value = id;
+  document.getElementById('et_name').value = name;
+  document.getElementById('et_code').value = code;
+  document.getElementById('et_description').value = desc;
+  document.getElementById('et_category_slug').value = cat;
+  document.getElementById('et_max_limit').value = limit;
+  document.getElementById('et_requires_receipt').checked = reqRcpt;
+}
+function resetExpTypeForm() {
+  document.getElementById('expTypeFormTitle').textContent = 'Add Expense Type';
+  document.getElementById('et_type_id').value = '';
+  document.getElementById('expTypeForm').reset();
+}
+</script>
+{% endblock %}

@@ -62,7 +62,7 @@
                 <i data-lucide="user"></i>
                 <span>Select Employee <span class="req">*</span></span>
               </label>
-              <select name="employee_id" id="employee_id" required class="form-control" style="font-weight:600;color:var(--navy);">
+              <select name="employee_id" id="employee_id" required class="form-control searchable-select" style="font-weight:600;color:var(--navy);" data-search-placeholder="Search employee...">
                 <option value="">-- Choose Employee --</option>
                 {% for emp in employees %}
                 <option value="{{ emp.id }}" {% if selected_employee and selected_employee.id == emp.id %}selected{% endif %}>

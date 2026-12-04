@@ -32,7 +32,7 @@ def send_leave_status_email(leave_request) -> bool:
     status_text = leave_request.status.value if hasattr(leave_request.status, "value") else str(leave_request.status)
     leave_type = leave_request.leave_type.value if hasattr(leave_request.leave_type, "value") else str(leave_request.leave_type)
     
-    subject = f"Leave Request Update: {status_text} - {current_app.config.get('APP_NAME', 'EBT System')}"
+    subject = f"Leave Request Update: {status_text} - {current_app.config.get('APP_NAME', 'HRMS360')}"
     
     body = f"""Hello {emp_name},
 
@@ -46,7 +46,7 @@ Please log into your employee portal to view updated leave records.
 
 Regards,
 HR Management Team
-{current_app.config.get('APP_NAME', 'EBT System')}
+{current_app.config.get('APP_NAME', 'HRMS360')}
 """
 
     msg = Message(
@@ -71,10 +71,10 @@ def send_verification_email(user, verify_url: str) -> bool:
     if not user or not user.email:
         return False
 
-    subject = f"Verify Your Account — {current_app.config.get('APP_NAME', 'EBT System')}"
+    subject = f"Verify Your Account — {current_app.config.get('APP_NAME', 'HRMS360')}"
     body = f"""Hello {user.username},
 
-Thank you for registering on {current_app.config.get('APP_NAME', 'EBT System')}.
+Thank you for registering on {current_app.config.get('APP_NAME', 'HRMS360')}.
 
 Please verify and activate your account by clicking the link below:
 {verify_url}
@@ -85,7 +85,7 @@ If you did not register for this account, please ignore this email.
 
 Regards,
 Security & Identity Team
-{current_app.config.get('APP_NAME', 'EBT System')}
+{current_app.config.get('APP_NAME', 'HRMS360')}
 """
     msg = Message(subject=subject, recipients=[user.email], body=body)
     try:
@@ -103,10 +103,10 @@ def send_password_reset_email(user, reset_url: str) -> bool:
     if not user or not user.email:
         return False
 
-    subject = f"Password Reset Request — {current_app.config.get('APP_NAME', 'EBT System')}"
+    subject = f"Password Reset Request — {current_app.config.get('APP_NAME', 'HRMS360')}"
     body = f"""Hello {user.username},
 
-We received a request to reset the password for your account on {current_app.config.get('APP_NAME', 'EBT System')}.
+We received a request to reset the password for your account on {current_app.config.get('APP_NAME', 'HRMS360')}.
 
 To choose a new password, click the link below:
 {reset_url}
@@ -115,7 +115,7 @@ This link is valid for 1 hour. If you did not make this request, you can safely 
 
 Regards,
 Security Team
-{current_app.config.get('APP_NAME', 'EBT System')}
+{current_app.config.get('APP_NAME', 'HRMS360')}
 """
     msg = Message(subject=subject, recipients=[user.email], body=body)
     try:
@@ -133,10 +133,10 @@ def send_otp_email(user, otp_code: str) -> bool:
     if not user or not user.email:
         return False
 
-    subject = f"Your Login Verification Code: {otp_code} — {current_app.config.get('APP_NAME', 'EBT System')}"
+    subject = f"Your Login Verification Code: {otp_code} — {current_app.config.get('APP_NAME', 'HRMS360')}"
     body = f"""Hello {user.username},
 
-Your two-step verification code for signing in to {current_app.config.get('APP_NAME', 'EBT System')} is:
+Your two-step verification code for signing in to {current_app.config.get('APP_NAME', 'HRMS360')} is:
 
     {otp_code}
 
@@ -146,7 +146,7 @@ If you did not attempt to sign in, please secure your account immediately.
 
 Regards,
 Security & Identity Team
-{current_app.config.get('APP_NAME', 'EBT System')}
+{current_app.config.get('APP_NAME', 'HRMS360')}
 """
     msg = Message(subject=subject, recipients=[user.email], body=body)
     try:

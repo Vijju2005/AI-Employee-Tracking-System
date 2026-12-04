@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Expense Approvals | HRMS360{% endblock %}
+{% block topbar_title %}Expense Approval Queue{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <a href="{{ url_for('expenses.index') }}">Expenses</a>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">Approvals</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="check-square" style="color:var(--blue);"></i> <span>Expense Approvals</span></h1>
+    <p>Review submitted employee claims, specify approved reimbursement amounts, or reject with reason.</p>
+  </div>
+  <a href="{{ url_for('expenses.index') }}" class="btn btn-outline-navy">All Expenses</a>
+</div>
+
+<div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.15rem;">
+  <a href="{{ url_for('expenses.approvals_queue', tab='pending') }}" class="btn btn-sm {{ 'btn-primary' if tab == 'pending' else 'btn-outline-navy' }}">Pending ({{ counts.pending }})</a>
+  <a href="{{ url_for('expenses.approvals_queue', tab='approved') }}" class="btn btn-sm {{ 'btn-primary' if tab == 'approved' else 'btn-outline-navy' }}">Approved ({{ counts.approved }})</a>
+  <a href="{{ url_for('expenses.approvals_queue', tab='rejected') }}" class="btn btn-sm {{ 'btn-primary' if tab == 'rejected' else 'btn-outline-navy' }}">Rejected ({{ counts.rejected }})</a>
+  <a href="{{ url_for('expenses.approvals_queue', tab='all') }}" class="btn btn-sm {{ 'btn-primary' if tab == 'all' else 'btn-outline-navy' }}">All ({{ counts.all }})</a>
+</div>
+
+<div class="card">
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Expense ID</th>
+          <th>Employee</th>
+          <th>Expense Name &amp; Type</th>
+          <th>Date</th>
+          <th>Requested</th>
+          <th>Approved Amt</th>
+          <th>Status</th>
+          <th>Review Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for exp in expenses %}
+        <tr>
+          <td><a href="{{ url_for('expenses.detail', exp_id=exp.id) }}"><strong>{{ exp.expense_number }}</strong></a></td>
+          <td>{{ exp.employee.full_name if exp.employee else '—' }}</td>
+          <td>
+            <div style="font-weight:600;">{{ exp.display_name }}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted);">{{ exp.display_type }}</div>
+          </td>
+          <td>{{ exp.expense_date.strftime('%d %b %Y') if exp.expense_date else '—' }}</td>
+          <td>&#8377;{{ '%.2f'|format(exp.amount or 0) }}</td>
+          <td>{{ '₹%.2f'|format(exp.approved_amount) if exp.approved_amount is not none else '—' }}</td>
+          <td>
+            <span class="badge badge-{{ 'success' if exp.status.value in ['approved','reimbursed'] else ('danger' if exp.status.value == 'rejected' else 'warning') }}">{{ exp.status.value|title }}</span>
+          </td>
+          <td>
+            {% if exp.status.value == 'pending' %}
+            <div style="display:flex;flex-direction:column;gap:0.4rem;min-width:230px;">
+              <form method="POST" action="{{ url_for('expenses.approve_expense', exp_id=exp.id) }}" style="display:flex;gap:0.35rem;align-items:center;margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <input type="number" name="approved_amount" step="0.01" min="1" value="{{ '%.2f'|format(exp.amount or 0) }}" class="form-control" style="width:105px;height:32px;font-size:0.8rem;" aria-label="Approved Amount"/>
+                <button type="submit" class="btn btn-sm btn-success">Approve</button>
+              </form>
+              <form method="POST" action="{{ url_for('expenses.reject_expense', exp_id=exp.id) }}" style="display:flex;gap:0.35rem;align-items:center;margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <input type="text" name="rejection_reason" required placeholder="Rejection reason..." class="form-control" style="width:135px;height:30px;font-size:0.78rem;"/>
+                <button type="submit" class="btn btn-sm btn-danger">Reject</button>
+              </form>
+            </div>
+            {% else %}
+            <a href="{{ url_for('expenses.detail', exp_id=exp.id) }}" class="btn btn-sm btn-outline-navy">Audit Log</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="text-align:center;padding:2.5rem;color:var(--text-muted);">No expenses in this queue.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

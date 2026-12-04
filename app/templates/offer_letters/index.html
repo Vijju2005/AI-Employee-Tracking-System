@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Offer Letters | HRMS360{% endblock %}
+{% block topbar_title %}Offer Letter Management{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <i data-lucide="home" style="width:13px;height:13px;"></i>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">Offer Letters</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="file-badge-2" style="color:var(--blue);"></i> <span>Offer Letters</span></h1>
+    <p>Manage issued employment offer letters, compensation details, and acceptance status.</p>
+  </div>
+  {% if current_user.is_hr_or_admin %}
+  <a href="{{ url_for('offer_letters.create') }}" class="btn btn-primary">
+    <i data-lucide="plus"></i><span>Create Offer Letter</span>
+  </a>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3><i data-lucide="list"></i> <span>Offer Letter Records</span></h3>
+    <span class="badge badge-info">{{ letters|length }} Records</span>
+  </div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Employee</th>
+          <th>Position</th>
+          <th>Department</th>
+          <th>Joining Date</th>
+          <th>CTC (INR)</th>
+          <th>Status</th>
+          <th style="text-align:center;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ol in letters %}
+        <tr>
+          <td><strong>{{ ol.title }}</strong></td>
+          <td>{{ ol.employee.full_name if ol.employee else '—' }}</td>
+          <td>{{ ol.position }}</td>
+          <td>{{ ol.department_name or '—' }}</td>
+          <td>{{ ol.joining_date.strftime('%d %b %Y') if ol.joining_date else '—' }}</td>
+          <td>{{ '₹%.0f'|format(ol.ctc_amount) if ol.ctc_amount is not none else '—' }}</td>
+          <td>
+            <span class="badge badge-{{ 'success' if ol.status == 'accepted' else ('info' if ol.status == 'viewed' else 'warning') }}">{{ ol.status|title }}</span>
+          </td>
+          <td style="text-align:center;">
+            <div style="display:inline-flex;gap:0.35rem;flex-wrap:wrap;">
+              <a href="{{ url_for('offer_letters.view', ol_id=ol.id) }}" class="btn btn-sm btn-outline-navy">View</a>
+              {% if ol.file_path %}
+              <a href="{{ url_for('offer_letters.download', ol_id=ol.id) }}" class="btn btn-sm btn-outline-navy">Download</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="text-align:center;padding:2.5rem;color:var(--text-muted);">No offer letters found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

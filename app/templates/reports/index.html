@@ -19,14 +19,14 @@
     
     <div class="reports-header-actions">
       <!-- PDF Export Button -->
-      <a href="{{ url_for('reports.export_report', report_type=active_report, format='pdf', from_date=from_date, to_date=to_date, target_date=target_date, employee_id=selected_emp_id, dept_id=selected_dept_id, status=status_filter, category=category_filter, q=search_q) }}"
+      <a href="{{ url_for('reports.export_report', report_type=active_report, format='pdf', from_date=from_date, to_date=to_date, target_date=target_date, employee_id=selected_emp_id, dept_id=selected_dept_id, calendar_year=selected_cy_id, expense_type_id=selected_exp_type_id, status=status_filter, category=category_filter, q=search_q) }}"
          class="btn-export-pdf" title="Download official certified PDF document">
         <i data-lucide="file-text"></i>
         <span>Export PDF</span>
       </a>
       
       <!-- Excel Export Button -->
-      <a href="{{ url_for('reports.export_report', report_type=active_report, format='excel', from_date=from_date, to_date=to_date, target_date=target_date, employee_id=selected_emp_id, dept_id=selected_dept_id, status=status_filter, category=category_filter, q=search_q) }}"
+      <a href="{{ url_for('reports.export_report', report_type=active_report, format='excel', from_date=from_date, to_date=to_date, target_date=target_date, employee_id=selected_emp_id, dept_id=selected_dept_id, calendar_year=selected_cy_id, expense_type_id=selected_exp_type_id, status=status_filter, category=category_filter, q=search_q) }}"
          class="btn-export-excel" title="Download comprehensive XLSX worksheet">
         <i data-lucide="file-spreadsheet"></i>
         <span>Export Excel</span>
@@ -91,7 +91,7 @@
       <div class="reports-filter-grid">
 
         <!-- Universal Search Query Input -->
-        <div class="reports-field-group" style="grid-column: span 1 / -1; max-width: 100%;">
+        <div class="reports-field-group" style="grid-column: 1 / -1; max-width: 100%;">
           <label class="reports-field-label">Keyword Search</label>
           <div class="reports-input-wrap">
             <i data-lucide="search"></i>
@@ -125,13 +125,13 @@
           </div>
         {% endif %}
 
-        <!-- Department Filter (Admin) -->
-        {% if current_user.is_admin and active_report != 'user' %}
+        <!-- Department Filter (Admin/HR) -->
+        {% if current_user.is_hr_or_admin and active_report != 'user' %}
           <div class="reports-field-group">
             <label class="reports-field-label">Department</label>
             <div class="reports-input-wrap">
               <i data-lucide="building"></i>
-              <select name="dept_id" class="form-control" style="height:38px;font-size:0.84rem;">
+              <select name="dept_id" class="form-control searchable-select" style="height:38px;font-size:0.84rem;" data-search-placeholder="Search department...">
                 <option value="">All Departments</option>
                 {% for d in departments %}
                   <option value="{{ d.id }}" {% if selected_dept_id == d.id|string %}selected{% endif %}>{{ d.name }}</option>
@@ -141,13 +141,13 @@
           </div>
         {% endif %}
 
-        <!-- Employee Filter (Admin) -->
-        {% if current_user.is_admin and active_report not in ['user', 'employee', 'daily'] %}
+        <!-- Employee Filter (Admin/HR) -->
+        {% if current_user.is_hr_or_admin and active_report not in ['user', 'employee', 'daily'] %}
           <div class="reports-field-group">
             <label class="reports-field-label">Employee</label>
             <div class="reports-input-wrap">
               <i data-lucide="user"></i>
-              <select name="employee_id" class="form-control" style="height:38px;font-size:0.84rem;">
+              <select name="employee_id" class="form-control searchable-select" style="height:38px;font-size:0.84rem;" data-search-placeholder="Search employee...">
                 <option value="">All Employees</option>
                 {% for emp in employees %}
                   <option value="{{ emp.id }}" {% if selected_emp_id == emp.id|string %}selected{% endif %}>{{ emp.full_name }} ({{ emp.employee_id }})</option>
@@ -160,6 +160,30 @@
         <!-- Status Filter Dynamic Per Report -->
         {% if active_report == 'expense' %}
           <div class="reports-field-group">
+            <label class="reports-field-label">Calendar Year</label>
+            <div class="reports-input-wrap">
+              <i data-lucide="calendar-range"></i>
+              <select name="calendar_year" class="form-control searchable-select" style="height:38px;font-size:0.84rem;" data-search-placeholder="Filter year...">
+                <option value="">All Years</option>
+                {% for cy in calendar_years %}
+                  <option value="{{ cy.id }}" {% if selected_cy_id == cy.id|string %}selected{% endif %}>{{ cy.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="reports-field-group">
+            <label class="reports-field-label">Expense Type</label>
+            <div class="reports-input-wrap">
+              <i data-lucide="tags"></i>
+              <select name="expense_type_id" class="form-control searchable-select" style="height:38px;font-size:0.84rem;" data-search-placeholder="Filter type...">
+                <option value="">All Expense Types</option>
+                {% for et in expense_types %}
+                  <option value="{{ et.id }}" {% if selected_exp_type_id == et.id|string %}selected{% endif %}>{{ et.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="reports-field-group">
             <label class="reports-field-label">Expense Status</label>
             <div class="reports-input-wrap">
               <i data-lucide="check-circle"></i>
@@ -169,21 +193,6 @@
                 <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
                 <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
                 <option value="reimbursed" {% if status_filter == 'reimbursed' %}selected{% endif %}>Reimbursed</option>
-              </select>
-            </div>
-          </div>
-          <div class="reports-field-group">
-            <label class="reports-field-label">Category</label>
-            <div class="reports-input-wrap">
-              <i data-lucide="tag"></i>
-              <select name="category" class="form-control" style="height:38px;font-size:0.84rem;">
-                <option value="">All Categories</option>
-                <option value="travel" {% if category_filter == 'travel' %}selected{% endif %}>Travel</option>
-                <option value="meals" {% if category_filter == 'meals' %}selected{% endif %}>Meals</option>
-                <option value="equipment" {% if category_filter == 'equipment' %}selected{% endif %}>Equipment</option>
-                <option value="office_supplies" {% if category_filter == 'office_supplies' %}selected{% endif %}>Office Supplies</option>
-                <option value="internet_phone" {% if category_filter == 'internet_phone' %}selected{% endif %}>Internet &amp; Phone</option>
-                <option value="training" {% if category_filter == 'training' %}selected{% endif %}>Training</option>
               </select>
             </div>
           </div>

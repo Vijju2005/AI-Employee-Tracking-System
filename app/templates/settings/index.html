@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}System Settings | HRMS360{% endblock %}
+{% block topbar_title %}Enterprise Settings{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <i data-lucide="home" style="width:13px;height:13px;"></i>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">Settings</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1>
+      <i data-lucide="settings" style="color:var(--blue);width:26px;height:26px;"></i>
+      <span>Enterprise Settings</span>
+    </h1>
+    <p>Centralized workspace configuration for RBAC permissions, organizational structure, plans, calendar years, and expense types.</p>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:1.25rem;">
+  {% if current_user.is_superadmin or current_user.has_permission('roles_rbac') %}
+  <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+    <div class="card-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.85rem;">
+        <div class="stat-icon blue"><i data-lucide="shield-check"></i></div>
+        <span class="badge badge-info">{{ counts.roles }} Roles</span>
+      </div>
+      <h3 style="margin:0 0 0.4rem;font-size:1.05rem;font-weight:700;color:var(--navy);">Roles &amp; RBAC</h3>
+      <p style="font-size:0.84rem;color:var(--text-muted);margin:0;">Manage 5-role hierarchy, Select All permissions matrix, and role user assignments.</p>
+    </div>
+    <div class="card-footer" style="padding:0.85rem 1.25rem;border-top:1px solid var(--border);background:#F8FAFC;">
+      <a href="{{ url_for('roles.index') }}" class="btn btn-primary btn-sm w-100">Open Roles &amp; RBAC</a>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if current_user.is_hr_or_admin %}
+  <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+    <div class="card-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.85rem;">
+        <div class="stat-icon cyan"><i data-lucide="building-2"></i></div>
+        <span class="badge badge-info">{{ counts.departments }} Departments</span>
+      </div>
+      <h3 style="margin:0 0 0.4rem;font-size:1.05rem;font-weight:700;color:var(--navy);">Departments</h3>
+      <p style="font-size:0.84rem;color:var(--text-muted);margin:0;">Create, edit, search, and organize functional business departments.</p>
+    </div>
+    <div class="card-footer" style="padding:0.85rem 1.25rem;border-top:1px solid var(--border);background:#F8FAFC;">
+      <a href="{{ url_for('employees.departments_list') }}" class="btn btn-primary btn-sm w-100">Manage Departments</a>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if current_user.is_admin %}
+  <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+    <div class="card-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.85rem;">
+        <div class="stat-icon green"><i data-lucide="package"></i></div>
+        <span class="badge badge-success">{{ counts.plans }} Active Plans</span>
+      </div>
+      <h3 style="margin:0 0 0.4rem;font-size:1.05rem;font-weight:700;color:var(--navy);">Plans &amp; Packages</h3>
+      <p style="font-size:0.84rem;color:var(--text-muted);margin:0;">View SaaS subscription tiers, employee limits, and billing cycle configuration.</p>
+    </div>
+    <div class="card-footer" style="padding:0.85rem 1.25rem;border-top:1px solid var(--border);background:#F8FAFC;">
+      {% if current_user.is_superadmin %}
+      <a href="{{ url_for('superadmin.packages_list') }}" class="btn btn-primary btn-sm w-100">Manage Plans</a>
+      {% else %}
+      <a href="{{ url_for('settings.plans_overview') }}" class="btn btn-outline-navy btn-sm w-100">View Plans</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if current_user.is_admin %}
+  <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+    <div class="card-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.85rem;">
+        <div class="stat-icon amber"><i data-lucide="calendar-range"></i></div>
+        <span class="badge badge-info">{{ counts.calendar_years }} Years</span>
+      </div>
+      <h3 style="margin:0 0 0.4rem;font-size:1.05rem;font-weight:700;color:var(--navy);">Calendar Year</h3>
+      <p style="font-size:0.84rem;color:var(--text-muted);margin:0;">Configure active fiscal and calendar years for attendance, holidays, and expenses.</p>
+    </div>
+    <div class="card-footer" style="padding:0.85rem 1.25rem;border-top:1px solid var(--border);background:#F8FAFC;">
+      <a href="{{ url_for('holidays.calendar_years_list') }}" class="btn btn-primary btn-sm w-100">Manage Calendar Year</a>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if current_user.is_hr_or_admin %}
+  <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+    <div class="card-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.85rem;">
+        <div class="stat-icon cyan"><i data-lucide="receipt"></i></div>
+        <span class="badge badge-info">{{ counts.expense_types }} Types</span>
+      </div>
+      <h3 style="margin:0 0 0.4rem;font-size:1.05rem;font-weight:700;color:var(--navy);">Expense Types</h3>
+      <p style="font-size:0.84rem;color:var(--text-muted);margin:0;">Define allowable expense categories, spending limits, and active/inactive policies.</p>
+    </div>
+    <div class="card-footer" style="padding:0.85rem 1.25rem;border-top:1px solid var(--border);background:#F8FAFC;">
+      <a href="{{ url_for('expenses.expense_types_list') }}" class="btn btn-primary btn-sm w-100">Configure Expense Types</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -12,7 +12,7 @@ from reportlab.platypus import (
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 
 
-def generate_payslip_pdf(payslip, employee, company_name="EBT Enterprise System"):
+def generate_payslip_pdf(payslip, employee, company_name="HRMS360 Enterprise"):
     """
     Generate an in-memory PDF buffer for an employee's payslip.
     """

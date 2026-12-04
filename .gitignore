@@ -62,9 +62,12 @@ logs/
 ml_data/models/*.pkl
 ml_data/models/*.joblib
 
-# Backups
+# Backups & Local Instance Artifacts
 *.bak
 *.bak_*
+backups/
+backup_*/
+instance/
 
 # Uploaded persistent storage (keep .gitkeep only)
 app/static/uploads/avatars/*

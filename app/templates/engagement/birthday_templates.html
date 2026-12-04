@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Birthday Templates | HRMS360{% endblock %}
+{% block topbar_title %}Birthday Announcement Templates{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <a href="{{ url_for('engagement.birthdays') }}">Birthdays</a>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">Templates</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="sparkles" style="color:var(--blue);"></i> <span>Birthday Templates</span></h1>
+    <p>Create personalized birthday greetings using <code>{name}</code> and publish them to employees.</p>
+  </div>
+  <a href="{{ url_for('engagement.birthdays') }}" class="btn btn-outline-navy">View Upcoming Birthdays</a>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 360px;gap:1.25rem;align-items:start;" class="responsive-split">
+  <div class="card">
+    <div class="card-header"><h3>Saved Templates ({{ templates|length }})</h3></div>
+    <div class="card-body" style="display:flex;flex-direction:column;gap:0.9rem;">
+      {% for tpl in templates %}
+      <div style="border:1px solid var(--border);border-left:4px solid {{ tpl.theme_color }};border-radius:10px;padding:1rem;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+          <strong>{{ tpl.title }}</strong>
+          <span class="badge badge-info">{{ tpl.employee.full_name if tpl.employee else 'Global Template' }}</span>
+        </div>
+        <p style="font-size:0.86rem;color:var(--text-sec);margin:0.5rem 0;">{{ tpl.message }}</p>
+        <form method="POST" action="{{ url_for('engagement.publish_birthday_template', tpl_id=tpl.id) }}" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+          <button type="submit" class="btn btn-sm btn-primary">Publish Announcement</button>
+        </form>
+      </div>
+      {% else %}
+      <div style="text-align:center;padding:2rem;color:var(--text-muted);">No birthday templates created yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3>Create Birthday Template</h3></div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('engagement.birthday_templates') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <div class="form-group">
+          <label class="form-label">Target Employee (optional for Global)</label>
+          <select name="employee_id" class="form-control searchable-select">
+            <option value="">Global Template (All Employees)</option>
+            {% for emp in employees %}
+            <option value="{{ emp.id }}">{{ emp.full_name }} ({{ emp.employee_id }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Template Title <span class="req">*</span></label>
+          <input type="text" name="title" class="form-control" required placeholder="e.g., Happy Birthday!"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Greeting Message <span class="req">*</span></label>
+          <textarea name="message" class="form-control" rows="3" required placeholder="Wishing {name} a fantastic birthday from HRMS360!"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Theme Accent Color</label>
+          <input type="color" name="theme_color" class="form-control" value="#1E50D4" style="height:40px;padding:0.2rem;"/>
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Save Birthday Template</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -113,7 +113,7 @@ class Config:
 
 
     # ── Application ────────────────────────────────────────────────────
-    APP_NAME: str = os.environ.get("APP_NAME", "EBT System")
+    APP_NAME: str = os.environ.get("APP_NAME", "HRMS360")
     TIMEZONE: str = os.environ.get("TIMEZONE", "Asia/Kolkata")
 
     # ── Pagination ─────────────────────────────────────────────────────
@@ -131,7 +131,7 @@ class Config:
     MAIL_PASSWORD: str | None = os.environ.get("MAIL_PASSWORD") or None
     MAIL_DEFAULT_SENDER: str = os.environ.get(
         "MAIL_DEFAULT_SENDER",
-        os.environ.get("MAIL_USERNAME") or "noreply@ebtsystem.local"
+        os.environ.get("MAIL_USERNAME") or "noreply@hrms360.local"
     )
     MAIL_SUPPRESS_SEND: bool = os.environ.get("MAIL_SUPPRESS_SEND", "true").lower() in ("true", "1", "yes")
 

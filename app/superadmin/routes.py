@@ -530,7 +530,7 @@ def companies_export_excel():
     wb.save(output)
     output.seek(0)
 
-    filename = f"EBT System_Companies_Export_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
+    filename = f"HRMS360_Companies_Export_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
     return send_file(
         output,
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

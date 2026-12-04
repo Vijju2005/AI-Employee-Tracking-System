@@ -27,7 +27,19 @@ def index():
 
     query = LeaveRequest.query
 
-    if not current_user.is_admin:
+    if current_user.is_hr_or_admin:
+        pass
+    elif current_user.is_supervisor:
+        emp = current_user.employee
+        if emp:
+            sub_ids = [s.id for s in emp.subordinates]
+            if not sub_ids and emp.department_id:
+                sub_ids = [e.id for e in Employee.query.filter_by(department_id=emp.department_id).all()]
+            sub_ids.append(emp.id)
+            query = query.filter(LeaveRequest.employee_id.in_(sub_ids))
+        else:
+            query = query.filter(db.false())
+    else:
         emp = current_user.employee
         if emp:
             query = query.filter_by(employee_id=emp.id)
@@ -101,7 +113,7 @@ def apply():
 @leave_bp.route("/<int:leave_id>/review", methods=["GET", "POST"])
 @login_required
 def review(leave_id):
-    if not current_user.is_admin:
+    if not current_user.is_supervisor_or_above:
         abort(403)
 
     leave = LeaveRequest.query.get_or_404(leave_id)

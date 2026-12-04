@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Supervisor Workspace | HRMS360{% endblock %}
+{% block topbar_title %}Supervisor / Manager Workspace{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <i data-lucide="home" style="width:13px;height:13px;"></i>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">Supervisor Workspace</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1>
+      <i data-lucide="users" style="color:var(--blue);width:26px;height:26px;"></i>
+      <span>Supervisor Dashboard &mdash; {{ employee.full_name if employee else current_user.username|title }}</span>
+    </h1>
+    <p>{{ employee.designation if employee and employee.designation else 'Supervisor / Manager' }} &bull; {{ employee.department.name if employee and employee.department else 'Operations' }} &mdash; {{ today.strftime('%A, %d %B %Y') }}</p>
+  </div>
+  <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+    <a href="{{ url_for('employees.profile') }}" class="btn btn-primary">
+      <i data-lucide="user-cog"></i>
+      <span>My Profile</span>
+    </a>
+    <a href="{{ url_for('leave.index') }}" class="btn btn-outline-navy">
+      <i data-lucide="calendar-check"></i>
+      <span>Team Leaves</span>
+    </a>
+  </div>
+</div>
+
+<div class="stats-grid" style="margin-bottom:1.5rem;">
+  <div class="stat-card">
+    <div class="stat-icon blue"><i data-lucide="users"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">{{ team_total }}</div>
+      <div class="stat-label">Team Members</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon green"><i data-lucide="user-check"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">{{ team_present }}</div>
+      <div class="stat-label">Present Today</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon amber"><i data-lucide="coffee"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">{{ team_active_breaks }}</div>
+      <div class="stat-label">Active Team Breaks</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon cyan"><i data-lucide="calendar-clock"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">{{ team_pending_leaves }}</div>
+      <div class="stat-label">Pending Leave Requests</div>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:1.25rem;">
+  <div class="card-body" style="padding:1rem 1.25rem;">
+    <form method="GET" action="{{ url_for('dashboard.supervisor_dashboard') }}" style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:flex-end;">
+      <div style="flex:1;min-width:200px;">
+        <label style="font-size:0.74rem;font-weight:700;color:#64748B;text-transform:uppercase;display:block;margin-bottom:0.3rem;">Search Team Member</label>
+        <input type="text" name="q" class="form-control" placeholder="Name, ID, email, designation, location..." value="{{ request.args.get('q', '') }}"/>
+      </div>
+      <div style="min-width:170px;">
+        <label style="font-size:0.74rem;font-weight:700;color:#64748B;text-transform:uppercase;display:block;margin-bottom:0.3rem;">Department</label>
+        <select name="dept" class="form-control searchable-select">
+          <option value="">All Departments</option>
+          {% for d in departments %}
+          <option value="{{ d.id }}" {% if request.args.get('dept')|string == d.id|string %}selected{% endif %}>{{ d.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="min-width:160px;">
+        <label style="font-size:0.74rem;font-weight:700;color:#64748B;text-transform:uppercase;display:block;margin-bottom:0.3rem;">Location</label>
+        <select name="location" class="form-control searchable-select">
+          <option value="">All Locations</option>
+          {% for loc in locations %}
+          <option value="{{ loc }}" {% if request.args.get('location') == loc %}selected{% endif %}>{{ loc }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="display:flex;gap:0.5rem;">
+        <button type="submit" class="btn btn-primary">Filter</button>
+        <a href="{{ url_for('dashboard.supervisor_dashboard') }}" class="btn btn-outline-navy">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3><i data-lucide="users-round"></i> <span>Assigned Team Roster</span></h3>
+    <span class="badge badge-info">{{ subordinates|length }} Team Members</span>
+  </div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Employee ID</th>
+          <th>Name</th>
+          <th>Designation</th>
+          <th>Department</th>
+          <th>Location</th>
+          <th>Today Attendance</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for emp in subordinates %}
+        {% set att = today_att_map.get(emp.id) if today_att_map is defined else None %}
+        <tr>
+          <td><strong>{{ emp.employee_id }}</strong></td>
+          <td>{{ emp.full_name }}</td>
+          <td>{{ emp.designation or 'Team Member' }}</td>
+          <td>{{ emp.department.name if emp.department else 'General' }}</td>
+          <td>{{ emp.location or (emp.profile.work_location if emp.profile and emp.profile.work_location else '—') }}</td>
+          <td>
+            {% if att and att.check_out %}
+              <span class="badge badge-info">Checked Out</span>
+            {% elif att %}
+              <span class="badge badge-success">Checked In</span>
+            {% else %}
+              <span class="badge badge-secondary">Not Checked In</span>
+            {% endif %}
+          </td>
+          <td><span class="badge badge-{{ 'success' if emp.status.value == 'active' else 'danger' }}">{{ emp.status.value|title }}</span></td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted);">No team members match the current filter.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

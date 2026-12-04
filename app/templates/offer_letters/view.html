@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ ol.title }} | HRMS360{% endblock %}
+{% block topbar_title %}Offer Letter Details{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <a href="{{ url_for('offer_letters.index') }}">Offer Letters</a>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">{{ ol.title }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1>{{ ol.title }} <span class="badge badge-{{ 'success' if ol.status == 'accepted' else ('info' if ol.status == 'viewed' else 'warning') }}">{{ ol.status|title }}</span></h1>
+    <p>Issued to {{ ol.employee.full_name if ol.employee else '—' }} &bull; {{ ol.position }}</p>
+  </div>
+  <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+    {% if ol.file_path %}
+    <a href="{{ url_for('offer_letters.download', ol_id=ol.id) }}" class="btn btn-outline-navy">Download Document</a>
+    {% endif %}
+    {% if current_user.employee and ol.employee_id == current_user.employee.id and ol.status != 'accepted' %}
+    <form method="POST" action="{{ url_for('offer_letters.accept', ol_id=ol.id) }}" style="margin:0;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <button type="submit" class="btn btn-success">Accept Offer</button>
+    </form>
+    {% endif %}
+    <a href="{{ url_for('offer_letters.index') }}" class="btn btn-outline-navy">Back</a>
+  </div>
+</div>
+
+<div class="card" style="max-width:760px;">
+  <div class="card-header"><h3>Employment Offer Summary</h3></div>
+  <div class="card-body">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;font-size:0.9rem;">
+      <div><div style="color:var(--text-muted);font-size:0.75rem;">EMPLOYEE</div><strong>{{ ol.employee.full_name if ol.employee else '—' }}</strong></div>
+      <div><div style="color:var(--text-muted);font-size:0.75rem;">POSITION</div><strong>{{ ol.position }}</strong></div>
+      <div><div style="color:var(--text-muted);font-size:0.75rem;">DEPARTMENT</div><strong>{{ ol.department_name or '—' }}</strong></div>
+      <div><div style="color:var(--text-muted);font-size:0.75rem;">JOINING DATE</div><strong>{{ ol.joining_date.strftime('%d %b %Y') if ol.joining_date else '—' }}</strong></div>
+      <div><div style="color:var(--text-muted);font-size:0.75rem;">ANNUAL CTC</div><strong>{{ '₹%.2f'|format(ol.ctc_amount) if ol.ctc_amount is not none else '—' }}</strong></div>
+      <div><div style="color:var(--text-muted);font-size:0.75rem;">STATUS</div><strong>{{ ol.status|title }}</strong></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

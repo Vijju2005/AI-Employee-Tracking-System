@@ -5,7 +5,7 @@ Admin dashboard and Employee dashboard.
 
 from datetime import date, datetime, timedelta, timezone
 from functools import wraps
-from flask import Blueprint, render_template, redirect, url_for, abort
+from flask import Blueprint, render_template, redirect, url_for, abort, request
 from flask_login import login_required, current_user
 from sqlalchemy import func
 
@@ -23,7 +23,7 @@ dashboard_bp = Blueprint("dashboard", __name__)
 def admin_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        if not current_user.is_authenticated or not current_user.is_admin:
+        if not current_user.is_authenticated or not current_user.is_hr_or_admin:
             abort(403)
         return f(*args, **kwargs)
     return decorated
@@ -32,8 +32,12 @@ def admin_required(f):
 @dashboard_bp.route("/")
 @login_required
 def index():
-    if current_user.role == UserRole.ADMIN:
+    if current_user.is_superadmin:
+        return redirect(url_for("superadmin.dashboard"))
+    if current_user.role in (UserRole.ADMIN, UserRole.HR):
         return redirect(url_for("dashboard.admin_dashboard"))
+    if current_user.role == UserRole.SUPERVISOR:
+        return redirect(url_for("dashboard.supervisor_dashboard"))
     return redirect(url_for("dashboard.employee_dashboard"))
 
 
@@ -150,8 +154,10 @@ def admin_dashboard():
 @dashboard_bp.route("/dashboard/employee")
 @login_required
 def employee_dashboard():
-    if current_user.role == UserRole.ADMIN:
+    if current_user.role in (UserRole.ADMIN, UserRole.HR):
         return redirect(url_for("dashboard.admin_dashboard"))
+    if current_user.role == UserRole.SUPERVISOR:
+        return redirect(url_for("dashboard.supervisor_dashboard"))
 
     today = local_today()
     employee = current_user.employee
@@ -227,6 +233,23 @@ def employee_dashboard():
         .all()
     )
 
+    from app.engagement.birthday_service import get_upcoming_birthdays
+    from app.models import BroadcastMessage, Notification
+
+    upcoming_birthdays = get_upcoming_birthdays(months=3)[:4]
+    recent_notifications = (
+        Notification.query.filter_by(user_id=current_user.id)
+        .order_by(Notification.created_at.desc())
+        .limit(4)
+        .all()
+    )
+    active_broadcasts = (
+        BroadcastMessage.query.filter_by(is_active=True)
+        .order_by(BroadcastMessage.created_at.desc())
+        .limit(4)
+        .all()
+    )
+
     return render_template(
         "dashboard/employee.html",
         today=today,
@@ -240,6 +263,86 @@ def employee_dashboard():
         today_holiday=today_holiday,
         upcoming_holidays=upcoming_holidays,
         my_leaves=my_leaves,
+        upcoming_birthdays=upcoming_birthdays,
+        recent_notifications=recent_notifications,
+        active_broadcasts=active_broadcasts,
+    )
+
+
+@dashboard_bp.route("/dashboard/supervisor")
+@login_required
+def supervisor_dashboard():
+    """Supervisor / Manager Team Workspace & Profile Overview."""
+    if not current_user.is_supervisor_or_above:
+        abort(403)
+    today = local_today()
+    employee = current_user.employee
+    q = request.args.get("q", "").strip()
+    dept_filter = request.args.get("dept", "").strip()
+    location_filter = request.args.get("location", "").strip()
+
+    base_query = Employee.query
+    if employee:
+        direct_reports = Employee.query.filter_by(manager_id=employee.id).all()
+        if direct_reports:
+            base_query = base_query.filter(Employee.manager_id == employee.id)
+        elif employee.department_id:
+            base_query = base_query.filter(
+                Employee.department_id == employee.department_id,
+                Employee.id != employee.id,
+            )
+
+    if q:
+        base_query = base_query.filter(
+            db.or_(
+                Employee.full_name.ilike(f"%{q}%"),
+                Employee.employee_id.ilike(f"%{q}%"),
+                Employee.email.ilike(f"%{q}%"),
+                Employee.designation.ilike(f"%{q}%"),
+                Employee.location.ilike(f"%{q}%"),
+            )
+        )
+    if dept_filter:
+        try:
+            base_query = base_query.filter(Employee.department_id == int(dept_filter))
+        except (ValueError, TypeError):
+            pass
+    if location_filter:
+        base_query = base_query.filter(Employee.location.ilike(f"%{location_filter}%"))
+
+    subordinates = base_query.order_by(Employee.full_name).limit(50).all()
+
+    sub_ids = [s.id for s in subordinates]
+    team_present = Attendance.query.filter(Attendance.date == today, Attendance.employee_id.in_(sub_ids)).count() if sub_ids else 0
+    team_pending_leaves = LeaveRequest.query.filter(
+        LeaveRequest.status == LeaveStatus.PENDING,
+        LeaveRequest.employee_id.in_(sub_ids)
+    ).count() if sub_ids else 0
+    team_active_breaks = Break.query.filter(
+        Break.end_time.is_(None),
+        Break.employee_id.in_(sub_ids)
+    ).count() if sub_ids else 0
+
+    today_att_map = {}
+    if sub_ids:
+        for att in Attendance.query.filter(Attendance.date == today, Attendance.employee_id.in_(sub_ids)).all():
+            today_att_map[att.employee_id] = att
+
+    departments = Department.query.order_by(Department.name).all()
+    locations = sorted({(e.location or "").strip() for e in Employee.query.all() if (e.location or "").strip()})
+
+    return render_template(
+        "dashboard/supervisor.html",
+        today=today,
+        employee=employee,
+        subordinates=subordinates,
+        today_att_map=today_att_map,
+        departments=departments,
+        locations=locations,
+        team_total=len(subordinates),
+        team_present=team_present,
+        team_pending_leaves=team_pending_leaves,
+        team_active_breaks=team_active_breaks,
     )
 
 

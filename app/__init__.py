@@ -49,6 +49,11 @@ def create_app(config_class=None):
     from app.payroll.routes import payroll_bp
     from app.superadmin.routes import superadmin_bp
     from app.roles.routes import roles_bp
+    from app.settings.routes import settings_bp
+    from app.expenses.routes import expenses_bp
+    from app.notifications.routes import notifications_bp
+    from app.offer_letters.routes import offer_letters_bp
+    from app.engagement.routes import engagement_bp
 
     flask_app.register_blueprint(auth_bp)
     flask_app.register_blueprint(dashboard_bp)
@@ -62,6 +67,11 @@ def create_app(config_class=None):
     flask_app.register_blueprint(payroll_bp)
     flask_app.register_blueprint(superadmin_bp)
     flask_app.register_blueprint(roles_bp)
+    flask_app.register_blueprint(settings_bp)
+    flask_app.register_blueprint(expenses_bp)
+    flask_app.register_blueprint(notifications_bp)
+    flask_app.register_blueprint(offer_letters_bp)
+    flask_app.register_blueprint(engagement_bp)
 
     # Register custom template filters
     import json
@@ -79,11 +89,15 @@ def create_app(config_class=None):
         try:
             with flask_app.app_context():
                 # Ensure all defined model tables exist (e.g. holidays, company_locations, calendar_years)
-                from app.models import Holiday, Employee, EmployeeDocument, CompanyPolicy, EmployeeProfile, CompanyLocation, CalendarYear  # Explicitly import models to register with metadata
+                from app.models import (
+                    Holiday, Employee, EmployeeDocument, CompanyPolicy, EmployeeProfile,
+                    CompanyLocation, CalendarYear, ExpenseType, ExpenseApprovalLog, Notification,
+                    OfferLetter, BirthdayTemplate, BroadcastMessage
+                )  # Explicitly import models to register with metadata
                 from sqlalchemy import inspect
                 inspector = inspect(db.engine)
                 existing_tables = inspector.get_table_names()
-                if "holidays" not in existing_tables or "employee_documents" not in existing_tables or "company_policies" not in existing_tables or "employee_profiles" not in existing_tables or "calendar_years" not in existing_tables or len(existing_tables) < 5:
+                if any(t not in existing_tables for t in ["holidays", "employee_documents", "company_policies", "employee_profiles", "calendar_years", "expense_types", "expense_approval_logs", "notifications", "offer_letters", "birthday_templates", "broadcast_messages"]) or len(existing_tables) < 5:
                     flask_app.logger.info("Creating any missing database tables (tables found: %s)...", existing_tables)
                     db.create_all()
                     if len(existing_tables) < 5:
@@ -92,6 +106,18 @@ def create_app(config_class=None):
                             bootstrap.bootstrap_database()
                         except Exception as bs_err:
                             flask_app.logger.warning("Startup bootstrap error: %s", bs_err)
+
+                try:
+                    from app.roles.seeder import seed_rbac_and_packages
+                    seed_rbac_and_packages(db.session)
+                except Exception as rbac_seed_err:
+                    flask_app.logger.warning("Auto RBAC seed warning: %s", rbac_seed_err)
+
+                try:
+                    from app.expenses.seeder import seed_default_expense_types
+                    seed_default_expense_types()
+                except Exception as exp_seed_err:
+                    flask_app.logger.warning("Auto expense type seed warning: %s", exp_seed_err)
 
                 # Seed Karnataka 2026 holidays idempotently if missing
                 try:
@@ -167,7 +193,7 @@ def create_app(config_class=None):
                     if "company_name" not in cols:
                         try:
                             from sqlalchemy import text
-                            db.session.execute(text("ALTER TABLE employees ADD COLUMN company_name VARCHAR(150) DEFAULT 'EBT System'"))
+                            db.session.execute(text("ALTER TABLE employees ADD COLUMN company_name VARCHAR(150) DEFAULT 'HRMS360'"))
                             db.session.commit()
                             flask_app.logger.info("Migrated employees table: added company_name column.")
                         except Exception as mig_err:
@@ -182,17 +208,77 @@ def create_app(config_class=None):
                         except Exception as mig_err:
                             db.session.rollback()
                             flask_app.logger.warning("manager_id column migration skipped: %s", mig_err)
+                    if "location" not in cols:
+                        try:
+                            from sqlalchemy import text
+                            db.session.execute(text("ALTER TABLE employees ADD COLUMN location VARCHAR(120) DEFAULT 'Bengaluru'"))
+                            db.session.commit()
+                            flask_app.logger.info("Migrated employees table: added location column.")
+                        except Exception as mig_err:
+                            db.session.rollback()
+                            flask_app.logger.warning("location column migration skipped: %s", mig_err)
 
                 # Ensure employee_profiles table columns exist
                 if "employee_profiles" in existing_tables:
                     ep_cols = [c["name"] for c in inspector.get_columns("employee_profiles")]
-                    if "bank_account_encrypted" not in ep_cols:
+                    ep_new_cols = [
+                        ("bank_account_encrypted", "VARCHAR(255) NULL"),
+                        ("education_details", "TEXT NULL"),
+                        ("skills", "TEXT NULL"),
+                        ("certifications", "TEXT NULL"),
+                        ("work_experience_details", "TEXT NULL"),
+                        ("city", "VARCHAR(100) NULL"),
+                        ("state", "VARCHAR(100) NULL"),
+                        ("pincode", "VARCHAR(20) NULL"),
+                        ("country", "VARCHAR(80) DEFAULT 'India'"),
+                        ("other_details", "TEXT NULL"),
+                        ("onboarding_completed", "TINYINT(1) NOT NULL DEFAULT 0"),
+                        ("completion_percentage", "INT NOT NULL DEFAULT 0"),
+                    ]
+                    for col_name, col_sql in ep_new_cols:
+                        if col_name not in ep_cols:
+                            try:
+                                from sqlalchemy import text
+                                db.session.execute(text(f"ALTER TABLE employee_profiles ADD COLUMN {col_name} {col_sql}"))
+                                db.session.commit()
+                                flask_app.logger.info("Migrated employee_profiles table: added %s column.", col_name)
+                            except Exception as ep_mig_err:
+                                db.session.rollback()
+
+                # Ensure expenses table columns exist
+                if "expenses" in existing_tables:
+                    exp_cols = [c["name"] for c in inspector.get_columns("expenses")]
+                    exp_new_cols = [
+                        ("expense_name", "VARCHAR(180) NULL"),
+                        ("calendar_year_id", "INT NULL"),
+                        ("expense_type_id", "INT NULL"),
+                        ("approved_amount", "FLOAT NULL"),
+                        ("receipt_path", "VARCHAR(255) NULL"),
+                        ("receipt_filename", "VARCHAR(255) NULL"),
+                        ("rejection_reason", "TEXT NULL"),
+                        ("approval_notes", "TEXT NULL"),
+                        ("submitted_at", "DATETIME NULL"),
+                    ]
+                    for col_name, col_sql in exp_new_cols:
+                        if col_name not in exp_cols:
+                            try:
+                                from sqlalchemy import text
+                                db.session.execute(text(f"ALTER TABLE expenses ADD COLUMN {col_name} {col_sql}"))
+                                db.session.commit()
+                                flask_app.logger.info("Migrated expenses table: added %s column.", col_name)
+                            except Exception:
+                                db.session.rollback()
+
+                # Ensure breaks table has description column
+                if "breaks" in existing_tables:
+                    brk_cols = [c["name"] for c in inspector.get_columns("breaks")]
+                    if "description" not in brk_cols:
                         try:
                             from sqlalchemy import text
-                            db.session.execute(text("ALTER TABLE employee_profiles ADD COLUMN bank_account_encrypted VARCHAR(255) NULL"))
+                            db.session.execute(text("ALTER TABLE breaks ADD COLUMN description VARCHAR(500) NULL"))
                             db.session.commit()
-                            flask_app.logger.info("Migrated employee_profiles table: added bank_account_encrypted column.")
-                        except Exception as ep_mig_err:
+                            flask_app.logger.info("Migrated breaks table: added description column.")
+                        except Exception:
                             db.session.rollback()
 
                 # Ensure users table columns exist
@@ -248,11 +334,17 @@ def create_app(config_class=None):
                 migration_result = "Created holidays table"
 
             # Ensure payroll, superadmin, and RBAC tables exist
-            if any(t not in tables for t in ["payroll_items", "expenses", "companies", "packages", "subscriptions", "roles", "permissions", "designations", "leave_type_policies", "job_openings", "job_candidates", "employee_documents", "company_policies", "employee_profiles", "company_locations", "calendar_years"]):
+            if any(t not in tables for t in ["payroll_items", "expenses", "expense_types", "expense_approval_logs", "notifications", "offer_letters", "birthday_templates", "broadcast_messages", "companies", "packages", "subscriptions", "roles", "permissions", "designations", "leave_type_policies", "job_openings", "job_candidates", "employee_documents", "company_policies", "employee_profiles", "company_locations", "calendar_years"]):
                 db.create_all()
                 inspector = inspect(db.engine)
                 tables = inspector.get_table_names()
                 migration_result = (migration_result or "") + " Initialized enterprise models."
+
+            try:
+                from app.expenses.seeder import seed_default_expense_types
+                seed_default_expense_types()
+            except Exception as exp_seed_err:
+                flask_app.logger.warning("Expense type seeder warning: %s", exp_seed_err)
 
             # Ensure users table columns exist in production
             if "users" in tables:
@@ -392,9 +484,19 @@ def create_app(config_class=None):
     @flask_app.context_processor
     def inject_globals():
         from flask_login import current_user
+        unread_count = 0
+        try:
+            if current_user and current_user.is_authenticated:
+                from app.models import Notification
+                unread_count = Notification.query.filter_by(
+                    user_id=current_user.id, is_read=False
+                ).count()
+        except Exception:
+            unread_count = 0
         return {
-            "app_name": flask_app.config.get("APP_NAME", "EBT System"),
+            "app_name": flask_app.config.get("APP_NAME", "HRMS360"),
             "current_user": current_user,
+            "unread_notifications_count": unread_count,
             "format_local_time": format_local_time,
             "format_local_date": format_local_date,
             "format_hours_mins": format_hours_mins,

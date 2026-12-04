@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}My Workplace | EBT System{% endblock %}
+{% block title %}My Workplace | HRMS360{% endblock %}
 {% block topbar_title %}Employee Workspace{% endblock %}
 
 {% block breadcrumbs %}
@@ -108,30 +108,7 @@
             <span>Check Out</span>
           </button>
         </form>
-        {% if not active_break %}
-          <form method="POST" action="{{ url_for('breaks.start') }}" style="display:flex;gap:0.5rem;align-items:center;">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-            <select name="category" class="form-control" style="min-width:125px;padding:0.55rem 0.8rem;border-radius:var(--radius-sm);background:#FFFFFF;">
-              <option value="Lunch">Lunch</option>
-              <option value="Tea">Tea</option>
-              <option value="Coffee">Coffee</option>
-              <option value="Personal">Personal</option>
-              <option value="Other">Other</option>
-            </select>
-            <button class="btn btn-warning">
-              <i data-lucide="coffee"></i>
-              <span>Start Break</span>
-            </button>
-          </form>
-        {% else %}
-          <form method="POST" action="{{ url_for('breaks.end', break_id=active_break.id) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-            <button class="btn btn-danger">
-              <i data-lucide="square"></i>
-              <span>End {{ active_break.category.value }} Break</span>
-            </button>
-          </form>
-        {% endif %}
+        {% include "breaks/_break_lunch_controls.html" %}
         <a href="{{ url_for('leave.apply') }}" class="btn" style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);color:#FFFFFF;">
           <i data-lucide="calendar-plus"></i>
           <span>Apply Leave</span>
@@ -363,6 +340,98 @@
         {% else %}
           <div style="text-align:center;color:var(--text-muted);font-size:0.84rem;padding:1rem 0;">
             No recent leave applications.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Workspace Shortcuts: Upcoming Birthdays, Notifications & Broadcasts -->
+  <div class="grid-3" style="margin-top:1.25rem;gap:1.25rem;">
+    <!-- Upcoming Birthdays -->
+    <div class="card">
+      <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
+        <h3 style="margin:0;">
+          <i data-lucide="cake"></i>
+          <span>Upcoming Birthdays</span>
+        </h3>
+        <a href="{{ url_for('engagement.birthdays') }}" class="btn btn-sm btn-ghost">View All</a>
+      </div>
+      <div class="card-body" style="padding:0.9rem 1.15rem;">
+        {% if upcoming_birthdays %}
+          <div style="display:flex;flex-direction:column;gap:0.6rem;">
+            {% for b in upcoming_birthdays %}
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:0.55rem 0.75rem;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border);">
+                <div style="min-width:0;">
+                  <div style="font-weight:700;font-size:0.85rem;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ b.name }}</div>
+                  <div style="font-size:0.74rem;color:var(--text-sec);">{{ b.birthday_date.strftime('%d %b') }}</div>
+                </div>
+                <span class="badge {% if b.is_today %}badge-success{% else %}badge-info{% endif %}" style="font-size:0.7rem;">
+                  {% if b.is_today %}Today{% elif b.days_until == 1 %}Tomorrow{% else %}in {{ b.days_until }}d{% endif %}
+                </span>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div style="text-align:center;color:var(--text-muted);font-size:0.84rem;padding:1rem 0;">
+            No upcoming birthdays in the next 3 months.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Recent Notifications -->
+    <div class="card">
+      <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
+        <h3 style="margin:0;">
+          <i data-lucide="bell"></i>
+          <span>Notifications</span>
+        </h3>
+        <a href="{{ url_for('notifications.index') }}" class="btn btn-sm btn-ghost">View All</a>
+      </div>
+      <div class="card-body" style="padding:0.9rem 1.15rem;">
+        {% if recent_notifications %}
+          <div style="display:flex;flex-direction:column;gap:0.6rem;">
+            {% for n in recent_notifications %}
+              <div style="padding:0.55rem 0.75rem;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border);">
+                <div style="font-weight:700;font-size:0.84rem;color:var(--navy);">{{ n.title }}</div>
+                <div style="font-size:0.74rem;color:var(--text-sec);margin-top:0.1rem;">{{ n.message[:70] }}{% if n.message|length > 70 %}...{% endif %}</div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div style="text-align:center;color:var(--text-muted);font-size:0.84rem;padding:1rem 0;">
+            No recent notifications.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Broadcast Messages -->
+    <div class="card">
+      <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
+        <h3 style="margin:0;">
+          <i data-lucide="megaphone"></i>
+          <span>Broadcasts</span>
+        </h3>
+        <a href="{{ url_for('engagement.broadcasts') }}" class="btn btn-sm btn-ghost">View All</a>
+      </div>
+      <div class="card-body" style="padding:0.9rem 1.15rem;">
+        {% if active_broadcasts %}
+          <div style="display:flex;flex-direction:column;gap:0.6rem;">
+            {% for m in active_broadcasts %}
+              <div style="padding:0.55rem 0.75rem;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border);">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
+                  <span style="font-weight:700;font-size:0.84rem;color:var(--navy);">{{ m.title }}</span>
+                  <span class="badge {% if m.category == 'urgent' %}badge-danger{% elif m.category == 'meeting' %}badge-info{% else %}badge-secondary{% endif %}" style="font-size:0.68rem;">{{ m.category|title }}</span>
+                </div>
+                <div style="font-size:0.74rem;color:var(--text-sec);margin-top:0.15rem;">{{ m.message[:70] }}{% if m.message|length > 70 %}...{% endif %}</div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div style="text-align:center;color:var(--text-muted);font-size:0.84rem;padding:1rem 0;">
+            No active broadcast messages.
           </div>
         {% endif %}
       </div>

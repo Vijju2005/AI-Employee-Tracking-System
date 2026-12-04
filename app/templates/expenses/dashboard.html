@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Expense Dashboard | HRMS360{% endblock %}
+{% block topbar_title %}Expense Analytics Dashboard{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <a href="{{ url_for('expenses.index') }}">Expenses</a>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">Dashboard</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="bar-chart-3" style="color:var(--blue);"></i> <span>Expense Analytics &amp; Summary</span></h1>
+    <p>Real-time visibility into expense claims, approval turnaround, and requested vs approved reimbursement amounts.</p>
+  </div>
+  <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+    <a href="{{ url_for('reports.index', type='expense') }}" class="btn btn-outline-navy">Expense Reports</a>
+    <a href="{{ url_for('expenses.submit_expense') }}" class="btn btn-primary">Submit Expense</a>
+  </div>
+</div>
+
+<div class="stats-grid" style="margin-bottom:1.5rem;">
+  <div class="stat-card">
+    <div class="stat-icon blue"><i data-lucide="receipt"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">{{ total_count }}</div>
+      <div class="stat-label">Total Claims</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon amber"><i data-lucide="clock"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">{{ pending_count }}</div>
+      <div class="stat-label">Pending Claims</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon green"><i data-lucide="check-circle"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">{{ approved_count }}</div>
+      <div class="stat-label">Approved Claims</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon red"><i data-lucide="x-circle"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">{{ rejected_count }}</div>
+      <div class="stat-label">Rejected Claims</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon cyan"><i data-lucide="indian-rupee"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">&#8377;{{ '%.0f'|format(total_requested) }}</div>
+      <div class="stat-label">Total Requested</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon green"><i data-lucide="badge-check"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">&#8377;{{ '%.0f'|format(total_approved) }}</div>
+      <div class="stat-label">Total Approved</div>
+    </div>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.25rem;">
+  <div class="card">
+    <div class="card-header"><h3>Breakdown by Expense Type</h3></div>
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead><tr><th>Expense Type</th><th>Claims</th><th>Requested</th><th>Approved</th></tr></thead>
+        <tbody>
+          {% for row in type_breakdown %}
+          <tr>
+            <td><strong>{{ row.name }}</strong></td>
+            <td>{{ row.count }}</td>
+            <td>&#8377;{{ '%.2f'|format(row.requested) }}</td>
+            <td style="color:#059669;font-weight:700;">&#8377;{{ '%.2f'|format(row.approved) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No expense data available.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3>Recent Expense Claims</h3></div>
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead><tr><th>ID</th><th>Expense</th><th>Amount</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for exp in recent_expenses %}
+          <tr>
+            <td><a href="{{ url_for('expenses.detail', exp_id=exp.id) }}"><strong>{{ exp.expense_number }}</strong></a></td>
+            <td>{{ exp.display_name }}</td>
+            <td>&#8377;{{ '%.2f'|format(exp.amount or 0) }}</td>
+            <td><span class="badge badge-{{ 'success' if exp.status.value in ['approved','reimbursed'] else ('danger' if exp.status.value == 'rejected' else 'warning') }}">{{ exp.status.value|title }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No recent expenses.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

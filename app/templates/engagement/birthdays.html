@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Upcoming Birthdays | HRMS360{% endblock %}
+{% block topbar_title %}Upcoming Birthdays (Next 3 Months){% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumb">
+  <i data-lucide="home" style="width:13px;height:13px;"></i>
+  <span class="breadcrumb-sep">/</span>
+  <span class="breadcrumb-current">Birthdays</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="cake" style="color:var(--blue);"></i> <span>Upcoming Birthdays (Next 90 Days)</span></h1>
+    <p>Celebrate colleagues across HRMS360 with upcoming birthdays over the next three months.</p>
+  </div>
+  {% if current_user.is_hr_or_admin %}
+  <a href="{{ url_for('engagement.birthday_templates') }}" class="btn btn-primary">
+    <i data-lucide="sparkles"></i><span>Manage Birthday Templates</span>
+  </a>
+  {% endif %}
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:1.25rem;">
+  {% for item in upcoming %}
+  {% set emp = item.employee %}
+  <div class="card">
+    <div class="card-body" style="display:flex;align-items:center;gap:1rem;">
+      {% if item.avatar_url %}
+      <img src="{{ item.avatar_url }}" alt="{{ emp.full_name }}" style="width:52px;height:52px;border-radius:14px;object-fit:cover;"/>
+      {% else %}
+      <div style="width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#1E50D4,#00C4D8);color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.25rem;flex-shrink:0;">
+        {{ emp.full_name[0].upper() }}
+      </div>
+      {% endif %}
+      <div style="flex:1;">
+        <div style="font-weight:700;color:var(--navy);font-size:0.98rem;">{{ emp.full_name }}</div>
+        <div style="font-size:0.8rem;color:var(--text-muted);">{{ item.designation }} &bull; {{ item.department }}</div>
+        <div style="margin-top:0.4rem;display:flex;align-items:center;gap:0.45rem;">
+          <span class="badge badge-info">{{ item.birthday_date.strftime('%d %b') }}</span>
+          <span class="badge badge-{{ 'success' if item.days_until == 0 else 'secondary' }}">
+            {{ 'Today!' if item.days_until == 0 else 'In ' ~ item.days_until ~ ' days' }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="card" style="grid-column:1 / -1;">
+    <div class="card-body" style="text-align:center;padding:2.5rem;color:var(--text-muted);">
+      No employee birthdays fall within the next 3 months.
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
