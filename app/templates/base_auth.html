@@ -2,102 +2,156 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>{% block title %}Sign In{% endblock %} | HRMS360 — Human Resource Management System</title>
-  <meta name="description" content="HRMS360 — Human Resource Management System. Manage Your Workforce Smarter."/>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23071B3D'/%3E%3Ccircle cx='18' cy='12' r='5' fill='%2300C5D9'/%3E%3Cpath d='M9 28c0-5 18-5 18 0z' fill='%2338BDF8'/%3E%3C/svg%3E"/>
+  <meta name="description" content="HRMS360 — Human Resource Management System. Smart Workforce Management."/>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%230A1628'/%3E%3Ccircle cx='18' cy='12' r='5' fill='%2300C4D8'/%3E%3Cpath d='M9 28c0-5 18-5 18 0z' fill='%2338BDF8'/%3E%3C/svg%3E"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet"/>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth_login.css') }}?v=hrms360_v2"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800;900&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}?v=hrms360"/>
   <script src="https://unpkg.com/lucide@latest"></script>
   {% block extra_css %}{% endblock %}
 </head>
-<body class="hrms-auth-body">
+<body class="auth-page-body">
 
-<div class="hrms-auth-shell">
-  <!-- Compact Mobile Branding Header -->
-  <header class="hrms-mobile-header">
-    <div class="hrms-brand-row">
-      <div class="hrms-brand-icon">
-        <i data-lucide="users" style="width:20px;height:20px;color:#00C5D9;"></i>
-      </div>
-      <div>
-        <div class="hrms-brand-name" style="font-size:1.1rem;">HRMS360</div>
-        <div class="hrms-brand-sub" style="font-size:0.68rem;">Human Resource Management System</div>
-      </div>
-    </div>
-  </header>
+<div class="auth-viewport">
 
-  <main class="hrms-auth-grid">
-    <!-- Left Corporate Hero Section (Desktop/Laptop) -->
-    <section class="hrms-auth-hero" aria-label="HRMS360 Overview">
-      <div class="hrms-brand-row">
-        <div class="hrms-brand-icon">
-          <i data-lucide="users" style="width:22px;height:22px;color:#00C5D9;"></i>
+  <!-- Background decorative wave curves (bottom left) -->
+  <div class="auth-bg-wave-container" aria-hidden="true">
+    <svg class="auth-bg-wave-svg" viewBox="0 0 1440 380" fill="none" preserveAspectRatio="none">
+      <path d="M-100,260 C200,160 450,340 800,210 C1050,120 1300,260 1550,220 L1550,450 L-100,450 Z" fill="url(#waveGrad1)" opacity="0.6"/>
+      <path d="M-50,300 C300,180 550,370 950,230 C1200,140 1380,280 1550,250 L1550,450 L-50,450 Z" fill="url(#waveGrad2)" opacity="0.85"/>
+      <path d="M-20,340 C350,230 650,380 1050,270 C1280,200 1420,300 1550,280 L1550,450 L-20,450 Z" fill="#0A1628"/>
+      <defs>
+        <linearGradient id="waveGrad1" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#00C4D8"/>
+          <stop offset="60%" stop-color="#1E50D4"/>
+          <stop offset="100%" stop-color="#0A1628"/>
+        </linearGradient>
+        <linearGradient id="waveGrad2" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#1E50D4"/>
+          <stop offset="50%" stop-color="#153BA6"/>
+          <stop offset="100%" stop-color="#0A1628"/>
+        </linearGradient>
+      </defs>
+    </svg>
+  </div>
+
+  <!-- Decorative Dot Grid Pattern Top-Left -->
+  <div class="auth-dot-grid" aria-hidden="true"></div>
+
+  <!-- Main 2-Column Split Stage -->
+  <div class="auth-stage-grid">
+
+    <!-- LEFT SECTION (Hero Branding) ~60% width -->
+    <section class="auth-hero-section">
+      <!-- Top Left Brand Wordmark -->
+      <header class="auth-brand-header">
+        <div class="auth-brand-logo-pill">
+          <!-- 3-User Cyan Silhouette Icon matching screenshot -->
+          <div class="auth-brand-glyph">
+            <svg viewBox="0 0 48 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- Center prominent person -->
+              <circle cx="24" cy="9" r="6" fill="#00C4D8"/>
+              <path d="M14 28 C14 20, 34 20, 34 28 Z" fill="#00C4D8"/>
+              <!-- Left person -->
+              <circle cx="10" cy="11" r="4.5" fill="#38BDF8"/>
+              <path d="M2 28 C2 22, 18 22, 18 28 Z" fill="#38BDF8"/>
+              <!-- Right person -->
+              <circle cx="38" cy="11" r="4.5" fill="#38BDF8"/>
+              <path d="M30 28 C30 22, 46 22, 46 28 Z" fill="#38BDF8"/>
+            </svg>
+          </div>
+          <div class="auth-brand-text">
+            <span class="auth-brand-title">HRMS360</span>
+            <span class="auth-brand-subtitle">Human Resource Management System</span>
+          </div>
         </div>
-        <div>
-          <div class="hrms-brand-name">HRMS360</div>
-          <div class="hrms-brand-sub">Human Resource Management System</div>
-        </div>
-      </div>
+      </header>
 
-      <div class="hrms-hero-main">
-        <h1 class="hrms-hero-title">Manage Your Workforce Smarter.</h1>
-        <p class="hrms-hero-desc">
-          A unified enterprise platform for employee records, attendance, leave, payroll, and real-time workforce availability.
+      <!-- Center Hero Content -->
+      <div class="auth-hero-content">
+        <h2 class="auth-hero-pretitle">Welcome to</h2>
+        <h1 class="auth-hero-maintitle">HRMS<span>360</span></h1>
+        <p class="auth-hero-tagline">Streamline. Manage. Empower.</p>
+        <p class="auth-hero-description">
+          Human Resource Management System.<br>
+          A smarter, more productive workplace.
         </p>
 
-        <div class="hrms-features-grid">
-          <div class="hrms-feature-item">
-            <i data-lucide="users"></i>
-            <span>Employee Management</span>
+        <!-- 4 Transparent Feature Highlights Box matching screenshot -->
+        <div class="auth-features-bar">
+          <div class="auth-feature-col">
+            <div class="auth-feature-icon-wrap">
+              <i data-lucide="users"></i>
+            </div>
+            <span class="auth-feature-name">Employee<br>Management</span>
           </div>
-          <div class="hrms-feature-item">
-            <i data-lucide="calendar-check"></i>
-            <span>Attendance Tracking</span>
+          <div class="auth-feature-divider"></div>
+
+          <div class="auth-feature-col">
+            <div class="auth-feature-icon-wrap">
+              <i data-lucide="calendar"></i>
+            </div>
+            <span class="auth-feature-name">Attendance<br>Tracking</span>
           </div>
-          <div class="hrms-feature-item">
-            <i data-lucide="file-bar-chart-2"></i>
-            <span>Payroll &amp; Reports</span>
+          <div class="auth-feature-divider"></div>
+
+          <div class="auth-feature-col">
+            <div class="auth-feature-icon-wrap">
+              <i data-lucide="trending-up"></i>
+            </div>
+            <span class="auth-feature-name">Payroll &amp;<br>Reports</span>
           </div>
-          <div class="hrms-feature-item">
-            <i data-lucide="briefcase"></i>
-            <span>Workforce Management</span>
+          <div class="auth-feature-divider"></div>
+
+          <div class="auth-feature-col">
+            <div class="auth-feature-icon-wrap">
+              <i data-lucide="shield-check"></i>
+            </div>
+            <span class="auth-feature-name">Secure &amp;<br>Reliable</span>
           </div>
         </div>
       </div>
+    </section>
 
-      <div style="font-size:0.78rem;color:#94A3B8;">
-        Enterprise Role-Based Access &bull; Secure Audit Logging
+    <!-- RIGHT SECTION (Login Card Container) ~40% width -->
+    <section class="auth-card-section">
+      <!-- Top Right Header Tagline matching screenshot -->
+      <div class="auth-top-tagline">
+        <span class="auth-top-line"></span>
+        <span class="auth-top-text">Smart Workforce. Optimal Availability.</span>
+      </div>
+
+      <!-- Centered White Login Card -->
+      <div class="auth-card-wrapper">
+        <div class="auth-card-box">
+          {% block auth_content %}{% endblock %}
+        </div>
       </div>
     </section>
 
-    <!-- Right White Login Panel -->
-    <section class="hrms-auth-panel">
-      <div class="hrms-login-card">
-        {% block auth_content %}{% endblock %}
-      </div>
-    </section>
-  </main>
+  </div>
 
-  <footer class="hrms-auth-footer">
-    <div>&copy; 2026 HRMS360. All rights reserved.</div>
-    <div class="hrms-footer-links">
+  <!-- Bottom Page-Wide Footer matching screenshot -->
+  <footer class="auth-page-footer">
+    <div class="auth-footer-copy">
+      &copy; 2026 HRMS360. All rights reserved.
+    </div>
+    <div class="auth-footer-links">
+      <span class="auth-footer-line"></span>
       <a href="#">Privacy Policy</a>
-      <span>&bull;</span>
+      <span class="auth-footer-sep">|</span>
       <a href="#">Terms of Service</a>
-      <span>&bull;</span>
+      <span class="auth-footer-sep">|</span>
       <a href="#">Help</a>
     </div>
   </footer>
+
 </div>
 
-<script>
-  if (typeof lucide !== 'undefined' && lucide.createIcons) {
-    lucide.createIcons();
-  }
-</script>
+<script src="{{ url_for('static', filename='js/main.js') }}?v=hrms360"></script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>
