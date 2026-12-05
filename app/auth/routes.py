@@ -20,7 +20,7 @@ from flask_login import login_user, logout_user, login_required, current_user
 from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
 from werkzeug.security import generate_password_hash, check_password_hash
 
-from app.extensions import db
+from app.extensions import db, csrf
 from app.models import User, UserRole, Employee, AccountStatus, Company
 from app.email import (
     send_verification_email,
@@ -468,3 +468,53 @@ def setup():
             return redirect(url_for("auth.login"))
 
     return render_template("auth/setup.html", error=error)
+
+
+# ── One-Time Super Admin Recovery (Protected by SUPERADMIN_RECOVERY_SECRET) ───
+_SUPERADMIN_RECOVERY_USED = False
+
+
+@auth_bp.route("/superadmin-recover", methods=["POST"])
+@csrf.exempt
+def superadmin_recover():
+    """One-time Super Admin password recovery protected by SUPERADMIN_RECOVERY_SECRET."""
+    import hmac
+    import os
+    from flask import abort, jsonify
+
+    global _SUPERADMIN_RECOVERY_USED
+    env_secret = (os.environ.get("SUPERADMIN_RECOVERY_SECRET") or "").strip()
+    if not env_secret or len(env_secret) < 16 or _SUPERADMIN_RECOVERY_USED:
+        abort(404)
+
+    provided = (
+        request.headers.get("X-Recovery-Secret")
+        or (request.get_json(silent=True) or {}).get("secret")
+        or request.form.get("secret")
+        or ""
+    ).strip()
+
+    if not provided or not hmac.compare_digest(provided, env_secret):
+        abort(403)
+
+    sa = User.query.filter(
+        (User.role == UserRole.SUPERADMIN) | (User.is_superadmin == True)
+    ).first()
+    if not sa:
+        return jsonify({"status": "error", "message": "No Super Admin account found."}), 404
+
+    temp_pw = f"SA_{secrets.token_urlsafe(12)}!"
+    sa.password_hash = generate_password_hash(temp_pw)
+    sa.is_active = True
+    if hasattr(sa, "is_verified"):
+        sa.is_verified = True
+    db.session.commit()
+
+    _SUPERADMIN_RECOVERY_USED = True
+    return jsonify({
+        "status": "ok",
+        "username": sa.username,
+        "email": sa.email,
+        "temporary_password": temp_pw,
+        "message": "Password reset. Log in and change your password, then remove SUPERADMIN_RECOVERY_SECRET.",
+    }), 200
