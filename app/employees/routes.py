@@ -5,7 +5,7 @@ EBT System – Employee Routes (Admin only)
 import os
 import re
 import uuid
-from datetime import datetime, date
+from datetime import datetime, date, time
 from functools import wraps
 from werkzeug.utils import secure_filename
 from flask import Blueprint, render_template, redirect, url_for, flash, request, abort, current_app, send_from_directory, session
@@ -20,6 +20,7 @@ from app.models import (
     normalize_user_role
 )
 from app.utils.crypto import mask_aadhaar, mask_pan, mask_bank_account
+from app.utils.custom_dropdown import resolve_custom_text, resolve_or_create_lookup
 import io
 import csv
 
@@ -232,26 +233,43 @@ def add_employee():
         full_name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip().lower()
         phone = request.form.get("phone", "").strip()
-        dept_id = request.form.get("department_id") or None
+        try:
+            dept_id = resolve_or_create_lookup(request.form, "department_id", "custom_department", Department)
+            designation = resolve_custom_text(request.form, "designation", "custom_designation")
+            if not designation:
+                desig_choice = request.form.get("designation_choice", "").strip()
+                custom_desig = request.form.get("custom_designation", "").strip()
+                if desig_choice == "Other" and custom_desig:
+                    designation = custom_desig
+                elif desig_choice and desig_choice != "Other":
+                    designation = desig_choice
+        except ValueError as ve:
+            error = str(ve)
+            auto_emp_id = get_next_employee_id()
+            return render_template("employees/form.html", departments=departments, schedules=schedules, auto_emp_id=auto_emp_id, error=error)
         location = request.form.get("location", "").strip() or "Bengaluru"
-
-        # Designation: handle dropdown + custom "Other"
-        desig_choice = request.form.get("designation_choice", "").strip()
-        custom_desig = request.form.get("custom_designation", "").strip()
-        if desig_choice == "Other" and custom_desig:
-            designation = custom_desig
-        elif desig_choice and desig_choice != "Other":
-            designation = desig_choice
-        else:
-            designation = request.form.get("designation", "").strip() or None
 
         company_name = request.form.get("company_name", "").strip() or company_display_name or "HRMS360"
         role_choice = request.form.get("role", "Employee").strip().lower()
         # Accept work_schedule_id or work_schedule
-        schedule_id = request.form.get("work_schedule_id") or request.form.get("work_schedule") or None
-        if schedule_id and not str(schedule_id).isdigit():
-            sched_match = WorkSchedule.query.filter(WorkSchedule.name.ilike(f"%{schedule_id}%")).first()
-            schedule_id = sched_match.id if sched_match else None
+        if request.form.get("work_schedule_id") == "__other__":
+            try:
+                schedule_id = resolve_or_create_lookup(
+                    request.form,
+                    "work_schedule_id",
+                    "custom_work_schedule",
+                    WorkSchedule,
+                    extra_defaults={"start_time": time(9, 0), "end_time": time(17, 0), "total_hours": 8.0},
+                )
+            except ValueError as ve:
+                error = str(ve)
+                auto_emp_id = get_next_employee_id()
+                return render_template("employees/form.html", departments=departments, schedules=schedules, auto_emp_id=auto_emp_id, error=error)
+        else:
+            schedule_id = request.form.get("work_schedule_id") or request.form.get("work_schedule") or None
+            if schedule_id and not str(schedule_id).isdigit():
+                sched_match = WorkSchedule.query.filter(WorkSchedule.name.ilike(f"%{schedule_id}%")).first()
+                schedule_id = sched_match.id if sched_match else None
         status = request.form.get("status", "active")
         date_joined_str = request.form.get("date_joined", "").strip() or request.form.get("date_of_joining", "").strip()
 
@@ -425,22 +443,30 @@ def edit_employee(emp_id):
         full_name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip().lower()
         phone = request.form.get("phone", "").strip()
-        dept_id = request.form.get("department_id") or None
+        try:
+            dept_id = resolve_or_create_lookup(request.form, "department_id", "custom_department", Department)
+            designation = resolve_custom_text(request.form, "designation", "custom_designation")
+            if not designation:
+                desig_choice = request.form.get("designation_choice", "").strip()
+                custom_desig = request.form.get("custom_designation", "").strip()
+                if desig_choice == "Other" and custom_desig:
+                    designation = custom_desig
+                elif desig_choice and desig_choice != "Other":
+                    designation = desig_choice
+            schedule_id = resolve_or_create_lookup(
+                request.form,
+                "work_schedule_id",
+                "custom_work_schedule",
+                WorkSchedule,
+                extra_defaults={"start_time": time(9, 0), "end_time": time(17, 0), "total_hours": 8.0},
+            )
+        except ValueError as ve:
+            error = str(ve)
+            return render_template("employees/form.html", employee=employee, departments=departments, schedules=schedules, error=error)
         location = request.form.get("location", "").strip() or employee.location or "Bengaluru"
-
-        # Designation: handle dropdown + custom "Other"
-        desig_choice = request.form.get("designation_choice", "").strip()
-        custom_desig = request.form.get("custom_designation", "").strip()
-        if desig_choice == "Other" and custom_desig:
-            designation = custom_desig
-        elif desig_choice and desig_choice != "Other":
-            designation = desig_choice
-        else:
-            designation = request.form.get("designation", "").strip() or None
 
         company_name = request.form.get("company_name", "").strip() or "HRMS360"
         role_choice = request.form.get("role", "").strip().lower()
-        schedule_id = request.form.get("work_schedule_id") or None
         status = request.form.get("status", "active")
         date_joined_str = request.form.get("date_joined", "").strip()
 
@@ -662,7 +688,7 @@ def upload_document():
 
     file = request.files.get("document_file")
     doc_name = request.form.get("document_name", "").strip()
-    doc_type = request.form.get("document_type", "Other").strip()
+    doc_type = resolve_custom_text(request.form, "document_type", "custom_document_type", default="Other", max_len=80)
     notes = request.form.get("notes", "").strip()
 
     if not file or not file.filename:
@@ -822,7 +848,7 @@ def policies_list():
 def add_policy():
     """Add a new company policy (Admin only)."""
     title = request.form.get("title", "").strip()
-    category = request.form.get("category", "General HR").strip()
+    category = resolve_custom_text(request.form, "category", "custom_category", default="General HR", max_len=80)
     description = request.form.get("description", "").strip()
     version = request.form.get("version", "1.0").strip()
     eff_date_str = request.form.get("effective_date", "").strip()
@@ -1167,7 +1193,7 @@ def update_employee_profile_sections(emp_id):
         # Restricted to Admin / HR
         if not current_user.is_hr_or_admin:
             abort(403)
-        profile.employment_type = request.form.get("employment_type", "Full-Time")
+        profile.employment_type = resolve_custom_text(request.form, "employment_type", "custom_employment_type", default="Full-Time", max_len=50)
         work_loc = request.form.get("work_location", "").strip() or "Bengaluru"
         profile.work_location = work_loc
         employee.location = work_loc
@@ -1218,7 +1244,7 @@ def update_employee_profile_sections(emp_id):
         if "other_details" in request.form:
             profile.other_details = request.form.get("other_details", "").strip() or None
         if "employment_type" in request.form:
-            profile.employment_type = request.form.get("employment_type", "Full-Time")
+            profile.employment_type = resolve_custom_text(request.form, "employment_type", "custom_employment_type", default="Full-Time", max_len=50)
         if "manager_id" in request.form:
             mgr_id = request.form.get("manager_id", type=int)
             if mgr_id and mgr_id != employee.id:

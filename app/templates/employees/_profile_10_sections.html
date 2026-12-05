@@ -466,11 +466,19 @@
           </div>
           <div>
             <label class="form-label">Employment Type</label>
-            <select name="employment_type" class="form-control">
+            <select name="employment_type" class="form-control" data-other-target="otherProfEmpTypeGroup">
               {% for et in ['Full-Time', 'Part-Time', 'Contract', 'Intern'] %}
               <option value="{{ et }}" {% if profile and profile.employment_type == et %}selected{% endif %}>{{ et }}</option>
               {% endfor %}
+              {% if profile and profile.employment_type and profile.employment_type not in ['Full-Time', 'Part-Time', 'Contract', 'Intern'] %}
+              <option value="{{ profile.employment_type }}" selected>{{ profile.employment_type }}</option>
+              {% endif %}
+              <option value="__other__">Other</option>
             </select>
+            <div id="otherProfEmpTypeGroup" class="other-input-group">
+              <label class="form-label" style="font-size:0.8rem;">Enter Employment Type <span class="req">*</span></label>
+              <input type="text" name="custom_employment_type" class="form-control" placeholder="e.g. Consultant" maxlength="50"/>
+            </div>
           </div>
           {% if managers is defined %}
           <div>

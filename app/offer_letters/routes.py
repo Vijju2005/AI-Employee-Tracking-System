@@ -18,6 +18,7 @@ from flask_login import login_required, current_user
 from app.extensions import db
 from app.models import OfferLetter, Employee, UserRole
 from app.notifications.service import create_notification, notify_roles
+from app.utils.custom_dropdown import resolve_custom_text
 
 offer_letters_bp = Blueprint("offer_letters", __name__, url_prefix="/offer-letters")
 
@@ -138,14 +139,14 @@ def create():
             "department_name": ol.department_name or "",
             "company_name": request.form.get("company_name", "").strip() or emp.company_name or "HRMS360 Organization",
             "work_location": request.form.get("work_location", "").strip() or emp.location or "",
-            "employment_type": request.form.get("employment_type", "").strip() or "Full-Time",
+            "employment_type": resolve_custom_text(request.form, "employment_type", "custom_employment_type", default="Full-Time"),
             "work_schedule": request.form.get("work_schedule", "").strip(),
             "joining_date": joining_str,
             "reporting_manager": request.form.get("reporting_manager", "").strip(),
             "ctc_amount_formatted": f"INR {ctc_val:,.2f} / year" if ctc_val is not None else "",
             "monthly_salary": request.form.get("monthly_salary", "").strip(),
             "stipend": request.form.get("stipend", "").strip(),
-            "payment_frequency": request.form.get("payment_frequency", "").strip() or "Monthly",
+            "payment_frequency": resolve_custom_text(request.form, "payment_frequency", "custom_payment_frequency", default="Monthly"),
             "benefits": request.form.get("benefits", "").strip(),
             "offer_date": request.form.get("offer_date", "").strip() or date.today().strftime("%Y-%m-%d"),
             "valid_until": request.form.get("valid_until", "").strip(),
@@ -307,14 +308,14 @@ def edit(ol_id):
             "department_name": ol.department_name or "",
             "company_name": request.form.get("company_name", "").strip() or details.get("company_name", "HRMS360 Organization"),
             "work_location": request.form.get("work_location", "").strip(),
-            "employment_type": request.form.get("employment_type", "").strip() or "Full-Time",
+            "employment_type": resolve_custom_text(request.form, "employment_type", "custom_employment_type", default="Full-Time"),
             "work_schedule": request.form.get("work_schedule", "").strip(),
             "joining_date": joining_str or (ol.joining_date.strftime("%Y-%m-%d") if ol.joining_date else ""),
             "reporting_manager": request.form.get("reporting_manager", "").strip(),
             "ctc_amount_formatted": f"INR {ctc_val:,.2f} / year" if ctc_val is not None else "",
             "monthly_salary": request.form.get("monthly_salary", "").strip(),
             "stipend": request.form.get("stipend", "").strip(),
-            "payment_frequency": request.form.get("payment_frequency", "").strip() or "Monthly",
+            "payment_frequency": resolve_custom_text(request.form, "payment_frequency", "custom_payment_frequency", default="Monthly"),
             "benefits": request.form.get("benefits", "").strip(),
             "offer_date": request.form.get("offer_date", "").strip() or date.today().strftime("%Y-%m-%d"),
             "valid_until": request.form.get("valid_until", "").strip(),

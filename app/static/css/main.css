@@ -3592,3 +3592,18 @@ table.reports-data-table.pay-comp-table tbody td {
 
 
 
+
+
+/* ── Global "Other" Custom Dropdown Input ── */
+.other-input-group {
+  display: none;
+  margin-top: 0.5rem;
+  animation: fadeInDown 0.15s ease-out;
+}
+.other-input-group.other-visible {
+  display: block;
+}
+@keyframes fadeInDown {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

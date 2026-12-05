@@ -10,6 +10,7 @@ from flask_login import login_required, current_user
 from sqlalchemy import func
 
 from app.extensions import db
+from app.utils.custom_dropdown import resolve_custom_text, resolve_or_create_lookup
 from app.models import (
     User, Employee, Attendance, Break, LeaveRequest, Holiday,
     Department, AttendanceStatus, LeaveStatus, UserRole, AccountStatus,
@@ -494,8 +495,13 @@ def add_job_opening():
     title = request.form.get("title", "").strip()
     department_id = request.form.get("department_id", type=int)
     positions = request.form.get("positions", 1, type=int)
-    job_type = request.form.get("job_type", "Full-Time").strip()
-    experience_level = request.form.get("experience_level", "Mid-Level").strip()
+    try:
+        department_id = resolve_or_create_lookup(request.form, "department_id", "custom_department", Department)
+        job_type = resolve_custom_text(request.form, "job_type", "custom_job_type", default="Full-Time", max_len=80)
+        experience_level = resolve_custom_text(request.form, "experience_level", "custom_experience_level", default="Mid-Level", max_len=80)
+    except ValueError as ve:
+        flash(str(ve), "danger")
+        return redirect(url_for("dashboard.recruitment"))
     description = request.form.get("description", "").strip()
 
     if not title:

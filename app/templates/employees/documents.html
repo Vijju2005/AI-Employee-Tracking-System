@@ -203,14 +203,18 @@
 
       <div style="margin-bottom:1rem;">
         <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--navy);margin-bottom:0.35rem;">DOCUMENT CATEGORY</label>
-        <select name="document_type" class="form-control" style="font-size:0.85rem;">
+        <select name="document_type" class="form-control" style="font-size:0.85rem;" data-other-target="otherDocTypeGroup">
           <option value="Offer Letter">Offer Letter</option>
           <option value="Experience Letter">Experience Letter</option>
           <option value="ID Proof">ID Proof (Aadhaar/PAN/Passport)</option>
           <option value="Address Proof">Address Proof</option>
           <option value="Certification">Professional Certification</option>
-          <option value="Other" selected>Other</option>
+          <option value="__other__">Other</option>
         </select>
+        <div id="otherDocTypeGroup" class="other-input-group">
+          <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--navy);margin-bottom:0.25rem;">ENTER DOCUMENT CATEGORY *</label>
+          <input type="text" name="custom_document_type" class="form-control" placeholder="e.g. Relieving Letter / NDA" maxlength="80" style="font-size:0.85rem;"/>
+        </div>
       </div>
 
       <div style="margin-bottom:1rem;">

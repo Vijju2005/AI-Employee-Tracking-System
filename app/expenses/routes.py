@@ -13,6 +13,7 @@ from flask import (
 from flask_login import login_required, current_user
 
 from app.extensions import db
+from app.utils.custom_dropdown import resolve_or_create_lookup
 from app.models import (
     Expense, ExpenseType, ExpenseApprovalLog, ExpenseStatus, ExpenseCategory,
     CalendarYear, Employee, UserRole
@@ -246,7 +247,18 @@ def submit_expense():
             return redirect(url_for("expenses.submit_expense"))
 
         expense_name = request.form.get("expense_name", "").strip()
-        exp_type_id = request.form.get("expense_type_id", "").strip()
+        try:
+            resolved_exp_type_id = resolve_or_create_lookup(
+                request.form,
+                "expense_type_id",
+                "custom_expense_type",
+                ExpenseType,
+                extra_defaults={"category_slug": "other"},
+            )
+        except ValueError as ve:
+            flash(str(ve), "danger")
+            return redirect(url_for("expenses.submit_expense"))
+        exp_type_id = str(resolved_exp_type_id) if resolved_exp_type_id else ""
         cy_id = request.form.get("calendar_year_id", "").strip()
         amount_raw = request.form.get("amount", "").strip()
         date_raw = request.form.get("expense_date", "").strip()

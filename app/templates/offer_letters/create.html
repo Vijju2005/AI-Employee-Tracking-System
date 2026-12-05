@@ -58,12 +58,17 @@
     <div class="card-body grid-2" style="gap:1rem;">
       <div class="form-group">
         <label class="form-label">Employment Type</label>
-        <select name="employment_type" class="form-control">
+        <select name="employment_type" class="form-control" data-other-target="otherOfferEmpTypeGroup">
           <option value="Full-Time">Full-Time</option>
           <option value="Part-Time">Part-Time</option>
           <option value="Internship">Internship</option>
           <option value="Contract">Contract</option>
+          <option value="__other__">Other</option>
         </select>
+        <div id="otherOfferEmpTypeGroup" class="other-input-group">
+          <label class="form-label" style="font-size:0.8rem;">Enter Employment Type <span class="req">*</span></label>
+          <input type="text" name="custom_employment_type" class="form-control" placeholder="e.g. Consultant / Retainer" maxlength="80"/>
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">Work Schedule</label>
@@ -97,11 +102,16 @@
       </div>
       <div class="form-group">
         <label class="form-label">Payment Frequency</label>
-        <select name="payment_frequency" class="form-control">
+        <select name="payment_frequency" class="form-control" data-other-target="otherOfferPayFreqGroup">
           <option value="Monthly">Monthly</option>
           <option value="Bi-Weekly">Bi-Weekly</option>
           <option value="Annual">Annual</option>
+          <option value="__other__">Other</option>
         </select>
+        <div id="otherOfferPayFreqGroup" class="other-input-group">
+          <label class="form-label" style="font-size:0.8rem;">Enter Payment Frequency <span class="req">*</span></label>
+          <input type="text" name="custom_payment_frequency" class="form-control" placeholder="e.g. Quarterly / Milestone" maxlength="80"/>
+        </div>
       </div>
       <div class="form-group" style="grid-column:1 / -1;">
         <label class="form-label">Other Benefits / Allowances (Optional)</label>

@@ -317,3 +317,41 @@ if (typeof Chart !== 'undefined') {
 window.HRMS360 = { confirm: hrmsConfirm, toast: hrmsToast };
 window.EBTSystem = window.HRMS360;
 window.EBT = window.HRMS360;
+
+// ── Global Reusable "Other" Dropdown Handler ──
+(function initOtherDropdowns() {
+  function syncOtherField(selectEl, clearOnHide) {
+    const targetId = selectEl.getAttribute('data-other-target');
+    if (!targetId) return;
+    const container = document.getElementById(targetId);
+    if (!container) return;
+    const input = container.querySelector('input, textarea');
+    const sentinel = selectEl.getAttribute('data-other-value') || '__other__';
+    const isOther = selectEl.value === sentinel;
+
+    if (isOther) {
+      container.style.display = 'block';
+      container.classList.add('other-visible');
+      if (input) {
+        input.required = true;
+        if (clearOnHide) input.focus();
+      }
+    } else {
+      container.style.display = 'none';
+      container.classList.remove('other-visible');
+      if (input) {
+        input.required = false;
+        if (clearOnHide) input.value = '';
+      }
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('select[data-other-target]').forEach(function (sel) {
+      syncOtherField(sel, false);
+      sel.addEventListener('change', function () {
+        syncOtherField(sel, true);
+      });
+    });
+  });
+})();

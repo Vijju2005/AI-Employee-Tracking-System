@@ -149,11 +149,16 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;">
         <div>
           <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--navy);margin-bottom:0.35rem;">CATEGORY</label>
-          <select name="category" class="form-control" style="font-size:0.85rem;">
+          <select name="category" class="form-control" style="font-size:0.85rem;" data-other-target="otherPolicyCatGroup">
             {% for cat in categories %}
             <option value="{{ cat }}">{{ cat }}</option>
             {% endfor %}
+            <option value="__other__">Other</option>
           </select>
+          <div id="otherPolicyCatGroup" class="other-input-group">
+            <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--navy);margin-bottom:0.25rem;">ENTER POLICY CATEGORY *</label>
+            <input type="text" name="custom_category" class="form-control" placeholder="e.g. Remote Work / Travel" maxlength="80" style="font-size:0.85rem;"/>
+          </div>
         </div>
         <div>
           <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--navy);margin-bottom:0.35rem;">VERSION</label>

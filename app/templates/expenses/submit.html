@@ -55,12 +55,17 @@
         </div>
         <div class="form-group">
           <label class="form-label">Expense Type <span class="req">*</span></label>
-          <select name="expense_type_id" class="form-control searchable-select" required>
+          <select name="expense_type_id" class="form-control searchable-select" required data-other-target="otherExpTypeGroup">
             <option value="">-- Select Expense Type --</option>
             {% for et in expense_types %}
             <option value="{{ et.id }}">{{ et.name }}{% if et.max_limit %} (Max ₹{{ '%.0f'|format(et.max_limit) }}){% endif %}</option>
             {% endfor %}
+            <option value="__other__">Other</option>
           </select>
+          <div id="otherExpTypeGroup" class="other-input-group">
+            <label class="form-label" style="font-size:0.8rem;">Enter Expense Type <span class="req">*</span></label>
+            <input type="text" name="custom_expense_type" class="form-control" placeholder="e.g. Client Dinner / Software License" maxlength="100"/>
+          </div>
         </div>
       </div>
 

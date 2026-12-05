@@ -166,11 +166,19 @@
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">Payment Mode</label>
-          <select name="payment_mode" class="form-control">
+          <select name="payment_mode" class="form-control" data-other-target="otherPayModeGroup">
             <option value="Bank Transfer" {% if salary.payment_mode == 'Bank Transfer' %}selected{% endif %}>Direct Bank Transfer</option>
             <option value="Cheque" {% if salary.payment_mode == 'Cheque' %}selected{% endif %}>Cheque</option>
             <option value="Cash" {% if salary.payment_mode == 'Cash' %}selected{% endif %}>Cash</option>
+            {% if salary.payment_mode and salary.payment_mode not in ['Bank Transfer', 'Cheque', 'Cash'] %}
+            <option value="{{ salary.payment_mode }}" selected>{{ salary.payment_mode }}</option>
+            {% endif %}
+            <option value="__other__">Other</option>
           </select>
+          <div id="otherPayModeGroup" class="other-input-group">
+            <label class="form-label" style="font-size:0.8rem;">Enter Payment Mode <span class="req">*</span></label>
+            <input type="text" name="custom_payment_mode" class="form-control" placeholder="e.g. UPI / Wire Transfer" maxlength="50"/>
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label">Bank Name</label>

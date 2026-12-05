@@ -234,12 +234,17 @@
       <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;margin-bottom:1rem;">
         <div>
           <label class="form-label">Department</label>
-          <select name="department_id" class="form-control">
+          <select name="department_id" class="form-control" data-other-target="otherRecruitDeptGroup">
             <option value="">General / Organization-wide</option>
             {% for d in departments %}
             <option value="{{ d.id }}">{{ d.name }}</option>
             {% endfor %}
+            <option value="__other__">Other</option>
           </select>
+          <div id="otherRecruitDeptGroup" class="other-input-group">
+            <label class="form-label" style="font-size:0.8rem;">Enter Department Name <span class="req">*</span></label>
+            <input type="text" name="custom_department" class="form-control" placeholder="e.g. Research and Development" maxlength="100"/>
+          </div>
         </div>
         <div>
           <label class="form-label">Vacant Positions</label>
@@ -250,21 +255,31 @@
       <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;margin-bottom:1rem;">
         <div>
           <label class="form-label">Job Type</label>
-          <select name="job_type" class="form-control">
+          <select name="job_type" class="form-control" data-other-target="otherRecruitJobTypeGroup">
             <option value="Full-Time">Full-Time</option>
             <option value="Part-Time">Part-Time</option>
             <option value="Contract">Contract</option>
             <option value="Internship">Internship</option>
+            <option value="__other__">Other</option>
           </select>
+          <div id="otherRecruitJobTypeGroup" class="other-input-group">
+            <label class="form-label" style="font-size:0.8rem;">Enter Job Type <span class="req">*</span></label>
+            <input type="text" name="custom_job_type" class="form-control" placeholder="e.g. Freelance / Retainer" maxlength="80"/>
+          </div>
         </div>
         <div>
           <label class="form-label">Seniority Level</label>
-          <select name="experience_level" class="form-control">
+          <select name="experience_level" class="form-control" data-other-target="otherRecruitExpGroup">
             <option value="Entry-Level">Entry-Level</option>
             <option value="Mid-Level">Mid-Level</option>
             <option value="Senior">Senior</option>
             <option value="Lead / Executive">Lead / Executive</option>
+            <option value="__other__">Other</option>
           </select>
+          <div id="otherRecruitExpGroup" class="other-input-group">
+            <label class="form-label" style="font-size:0.8rem;">Enter Seniority Level <span class="req">*</span></label>
+            <input type="text" name="custom_experience_level" class="form-control" placeholder="e.g. Principal / Director" maxlength="80"/>
+          </div>
         </div>
       </div>
 

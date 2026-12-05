@@ -180,7 +180,7 @@
             <i data-lucide="briefcase"></i>
             <span>Department</span>
           </label>
-          <select name="department_id" class="form-control searchable-select">
+          <select name="department_id" class="form-control searchable-select" data-other-target="otherDeptGroup">
             <option value="">Select Department</option>
             {% for d in departments %}
             <option value="{{ d.id }}"
@@ -188,14 +188,19 @@
               {{ d.name }}
             </option>
             {% endfor %}
+            <option value="__other__">Other</option>
           </select>
+          <div id="otherDeptGroup" class="other-input-group">
+            <label class="form-label" style="font-size:0.8rem;">Enter Department Name <span class="req">*</span></label>
+            <input type="text" name="custom_department" class="form-control" placeholder="e.g. Research and Development" maxlength="100"/>
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label">
             <i data-lucide="award"></i>
             <span>Designation</span>
           </label>
-          <select name="designation" class="form-control searchable-select" data-allow-custom="true">
+          <select name="designation" class="form-control searchable-select" data-allow-custom="true" data-other-target="otherDesigGroup">
             <option value="">Select Designation</option>
             {% for des in standard_desigs %}
             <option value="{{ des }}"
@@ -206,7 +211,12 @@
             {% if is_edit and employee.designation and employee.designation not in standard_desigs %}
             <option value="{{ employee.designation }}" selected>{{ employee.designation }}</option>
             {% endif %}
+            <option value="__other__">Other</option>
           </select>
+          <div id="otherDesigGroup" class="other-input-group">
+            <label class="form-label" style="font-size:0.8rem;">Enter Designation <span class="req">*</span></label>
+            <input type="text" name="custom_designation" class="form-control" placeholder="e.g. Principal Architect" maxlength="100"/>
+          </div>
         </div>
       </div>
 
@@ -236,7 +246,7 @@
             <i data-lucide="clock"></i>
             <span>Work Schedule</span>
           </label>
-          <select name="work_schedule_id" class="form-control searchable-select">
+          <select name="work_schedule_id" class="form-control searchable-select" data-other-target="otherScheduleGroup">
             <option value="">Standard Shift (Default)</option>
             {% for s in schedules %}
             <option value="{{ s.id }}"
@@ -244,7 +254,12 @@
               {{ s.name }} ({{ s.start_time.strftime('%I:%M %p') }} - {{ s.end_time.strftime('%I:%M %p') }})
             </option>
             {% endfor %}
+            <option value="__other__">Other</option>
           </select>
+          <div id="otherScheduleGroup" class="other-input-group">
+            <label class="form-label" style="font-size:0.8rem;">Enter Work Schedule Name <span class="req">*</span></label>
+            <input type="text" name="custom_work_schedule" class="form-control" placeholder="e.g. Night Shift 10-6" maxlength="100"/>
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label">

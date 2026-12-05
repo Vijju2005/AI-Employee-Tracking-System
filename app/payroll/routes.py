@@ -17,6 +17,7 @@ from flask_login import login_required, current_user
 import io
 
 from app.extensions import db
+from app.utils.custom_dropdown import resolve_custom_text
 from app.models import (
     Employee, UserRole, EmployeeSalary, PayrollRun,
     PayrollItem, PayrollItemType, StatutoryCompliance, Payslip
@@ -368,7 +369,7 @@ def edit_salary(emp_id):
             salary.lwf_deduction = float(request.form.get("lwf") or request.form.get("lwf_deduction", 0) or 0)
             salary.other_deductions = float(request.form.get("other_deductions", 0) or 0)
 
-            salary.payment_mode = request.form.get("payment_mode", "Bank Transfer").strip()
+            salary.payment_mode = resolve_custom_text(request.form, "payment_mode", "custom_payment_mode", default="Bank Transfer", max_len=50)
             salary.bank_name = request.form.get("bank_name", "").strip() or None
             salary.account_number = request.form.get("account_number", "").strip() or None
             salary.ifsc_code = request.form.get("ifsc_code", "").strip() or None
