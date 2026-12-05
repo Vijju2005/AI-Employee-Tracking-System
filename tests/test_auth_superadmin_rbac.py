@@ -26,6 +26,7 @@ class TestPhase1AuthenticationSuite:
         app.config["ENABLE_SELF_REGISTRATION"] = True
         uid = uuid.uuid4().hex[:6]
         client = app.test_client()
+        client.get("/auth/logout", follow_redirects=False)
 
         # 1. Register new user
         reg_resp = client.post("/auth/register", data={
@@ -62,6 +63,7 @@ class TestPhase1AuthenticationSuite:
         email = f"pwd_{uid}@enterprise.com"
 
         client = app.test_client()
+        client.get("/auth/logout", follow_redirects=False)
         client.post("/auth/register", data={
             "username": f"pwd_user_{uid}",
             "full_name": "Password User",
@@ -99,6 +101,7 @@ class TestPhase1AuthenticationSuite:
         app.config["ENABLE_SELF_REGISTRATION"] = True
         uid = uuid.uuid4().hex[:6]
         client = app.test_client()
+        client.get("/auth/logout", follow_redirects=False)
 
         client.post("/auth/register", data={
             "username": f"otp_{uid}",

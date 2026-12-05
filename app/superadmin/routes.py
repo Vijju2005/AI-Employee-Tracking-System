@@ -41,6 +41,9 @@ def superadmin_required(f):
 @login_required
 @superadmin_required
 def dashboard():
+    from app.models import Employee, Department, Attendance, LeaveRequest, LeaveStatus, Payslip
+    from app.time_utils import local_today
+
     total_companies = Company.query.count()
     active_companies = Company.query.filter_by(status="active").count()
     total_packages = Package.query.count()
@@ -49,6 +52,19 @@ def dashboard():
     total_revenue = db.session.query(db.func.coalesce(db.func.sum(Subscription.amount), 0.0)).filter(
         Subscription.status == "active"
     ).scalar()
+
+    total_employees = Employee.query.count()
+    total_admins = User.query.filter_by(role=UserRole.ADMIN).count()
+    total_hrs = User.query.filter_by(role=UserRole.HR).count()
+    total_supervisors = User.query.filter_by(role=UserRole.SUPERVISOR).count()
+    active_users = User.query.filter_by(is_active=True).count()
+    inactive_users = User.query.filter_by(is_active=False).count()
+    total_departments = Department.query.count()
+    today_attendance_count = Attendance.query.filter_by(date=local_today()).count()
+    pending_leaves_count = LeaveRequest.query.filter_by(status=LeaveStatus.PENDING).count()
+    total_payslips = Payslip.query.count()
+    total_payroll_net = db.session.query(db.func.coalesce(db.func.sum(Payslip.net_salary), 0.0)).scalar()
+    recent_activities = []
 
     recent_companies = Company.query.order_by(Company.id.desc()).limit(6).all()
     recent_subscriptions = Subscription.query.order_by(Subscription.id.desc()).limit(6).all()
@@ -61,6 +77,18 @@ def dashboard():
         active_subscriptions=active_subscriptions,
         total_users=total_users,
         total_revenue=total_revenue,
+        total_employees=total_employees,
+        total_admins=total_admins,
+        total_hrs=total_hrs,
+        total_supervisors=total_supervisors,
+        active_users=active_users,
+        inactive_users=inactive_users,
+        total_departments=total_departments,
+        today_attendance_count=today_attendance_count,
+        pending_leaves_count=pending_leaves_count,
+        total_payslips=total_payslips,
+        total_payroll_net=total_payroll_net,
+        recent_activities=recent_activities,
         recent_companies=recent_companies,
         recent_subscriptions=recent_subscriptions,
     )
@@ -991,3 +1019,205 @@ def company_subscriptions_history(company_id):
         history=history,
         packages=packages
     )
+
+
+# ── Super Admin User Management ────────────────────────────────────────────────
+
+def _record_sa_audit(action: str, details: str = ""):
+    try:
+        from app.models import AuditLog
+        log = AuditLog(
+            user_id=current_user.id if current_user.is_authenticated else None,
+            action=action,
+            details=details,
+        )
+        db.session.add(log)
+    except Exception:
+        pass
+
+
+@superadmin_bp.route("/users")
+@login_required
+@superadmin_required
+def users_list():
+    role_filter = request.args.get("role", "").strip().lower()
+    status_filter = request.args.get("status", "").strip().lower()
+    search_q = request.args.get("q", "").strip()
+
+    query = User.query
+    if role_filter:
+        try:
+            query = query.filter_by(role=UserRole(role_filter))
+        except ValueError:
+            pass
+    if status_filter == "active":
+        query = query.filter_by(is_active=True)
+    elif status_filter == "inactive":
+        query = query.filter_by(is_active=False)
+    if search_q:
+        query = query.filter(
+            db.or_(
+                User.username.ilike(f"%{search_q}%"),
+                User.email.ilike(f"%{search_q}%"),
+            )
+        )
+
+    users = query.order_by(User.id.desc()).all()
+    return render_template("superadmin/users.html", users=users, role_filter=role_filter, status_filter=status_filter, search_q=search_q)
+
+
+@superadmin_bp.route("/users/create", methods=["POST"])
+@login_required
+@superadmin_required
+def create_user():
+    from werkzeug.security import generate_password_hash
+    username = (request.form.get("username") or "").strip()
+    email = (request.form.get("email") or "").strip().lower()
+    password = request.form.get("password") or ""
+    role_val = (request.form.get("role") or "employee").strip().lower()
+
+    if not username or not email or len(password) < 8:
+        flash("Username, email, and a password of at least 8 characters are required.", "danger")
+        return redirect(url_for("superadmin.users_list"))
+
+    if role_val == "superadmin":
+        flash("Creating additional Super Admin accounts is restricted.", "danger")
+        return redirect(url_for("superadmin.users_list"))
+
+    if User.query.filter((db.func.lower(User.username) == username.lower()) | (db.func.lower(User.email) == email.lower())).first():
+        flash("A user with this username or email already exists.", "warning")
+        return redirect(url_for("superadmin.users_list"))
+
+    try:
+        role_enum = UserRole(role_val)
+    except ValueError:
+        role_enum = UserRole.EMPLOYEE
+
+    new_u = User(
+        username=username,
+        email=email,
+        password_hash=generate_password_hash(password),
+        role=role_enum,
+        is_active=True,
+        is_verified=True,
+    )
+    db.session.add(new_u)
+    _record_sa_audit("CREATE_USER", f"Created {role_enum.value} user '{username}'")
+    db.session.commit()
+    flash(f"User '{username}' ({role_enum.value}) created successfully.", "success")
+    return redirect(url_for("superadmin.users_list"))
+
+
+@superadmin_bp.route("/users/<int:user_id>/edit", methods=["POST"])
+@login_required
+@superadmin_required
+def edit_user(user_id):
+    target = User.query.get_or_404(user_id)
+    if target.is_superadmin or target.role == UserRole.SUPERADMIN:
+        flash("Super Admin accounts cannot be modified here.", "danger")
+        return redirect(url_for("superadmin.users_list"))
+
+    username = (request.form.get("username") or "").strip()
+    email = (request.form.get("email") or "").strip().lower()
+    role_val = (request.form.get("role") or target.role.value).strip().lower()
+
+    if role_val == "superadmin":
+        flash("Cannot elevate user to Super Admin.", "danger")
+        return redirect(url_for("superadmin.users_list"))
+
+    if username:
+        target.username = username
+    if email:
+        target.email = email
+    try:
+        target.role = UserRole(role_val)
+    except ValueError:
+        pass
+
+    _record_sa_audit("EDIT_USER", f"Updated user ID {target.id} ({target.username}) role={target.role.value}")
+    db.session.commit()
+    flash(f"User '{target.username}' updated successfully.", "success")
+    return redirect(url_for("superadmin.users_list"))
+
+
+@superadmin_bp.route("/users/<int:user_id>/toggle-status", methods=["POST"])
+@login_required
+@superadmin_required
+def toggle_user_status(user_id):
+    target = User.query.get_or_404(user_id)
+    if target.id == current_user.id or target.is_superadmin:
+        flash("Cannot deactivate Super Admin or own account.", "danger")
+        return redirect(url_for("superadmin.users_list"))
+
+    target.is_active = not target.is_active
+    _record_sa_audit("TOGGLE_USER_STATUS", f"User '{target.username}' active={target.is_active}")
+    db.session.commit()
+    flash(f"User '{target.username}' is now {'Active' if target.is_active else 'Inactive'}.", "success")
+    return redirect(url_for("superadmin.users_list"))
+
+
+@superadmin_bp.route("/users/<int:user_id>/reset-password", methods=["POST"])
+@login_required
+@superadmin_required
+def reset_user_password(user_id):
+    from werkzeug.security import generate_password_hash
+    target = User.query.get_or_404(user_id)
+    if target.is_superadmin and target.id != current_user.id:
+        flash("Cannot reset another Super Admin's password.", "danger")
+        return redirect(url_for("superadmin.users_list"))
+
+    new_pw = request.form.get("new_password") or ""
+    if len(new_pw) < 8:
+        flash("New password must be at least 8 characters.", "danger")
+        return redirect(url_for("superadmin.users_list"))
+
+    target.password_hash = generate_password_hash(new_pw)
+    _record_sa_audit("RESET_USER_PASSWORD", f"Password reset for '{target.username}'")
+    db.session.commit()
+    flash(f"Password reset for '{target.username}'.", "success")
+    return redirect(url_for("superadmin.users_list"))
+
+
+# ── Security, Audit & System Administration ────────────────────────────────────
+
+@superadmin_bp.route("/audit-logs")
+@login_required
+@superadmin_required
+def audit_logs():
+    logs = []
+    return render_template("superadmin/audit_logs.html", logs=logs)
+
+
+@superadmin_bp.route("/login-history")
+@login_required
+@superadmin_required
+def login_history():
+    users = User.query.order_by(User.last_login.desc()).all()
+    return render_template("superadmin/login_history.html", users=users)
+
+
+@superadmin_bp.route("/settings")
+@login_required
+@superadmin_required
+def system_settings():
+    from flask import current_app
+    cfg = {
+        "TIMEZONE": current_app.config.get("TIMEZONE", "Asia/Kolkata"),
+        "SESSION_LIFETIME": str(current_app.config.get("PERMANENT_SESSION_LIFETIME", "8:00:00")),
+        "ENV": current_app.config.get("ENV", "production"),
+    }
+    return render_template("superadmin/settings.html", cfg=cfg)
+
+
+@superadmin_bp.route("/system-health")
+@login_required
+@superadmin_required
+def system_health():
+    inspector = db.inspect(db.engine)
+    tables = sorted(inspector.get_table_names())
+    db_ok = True
+    try:
+        db.session.execute(db.text("SELECT 1"))
+    except Exception:
+        db_ok = False
+    return render_template("superadmin/system_health.html", db_ok=db_ok, tables=tables)

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs | Super Admin{% endblock %}
+{% block topbar_title %}Super Admin — Security &amp; Audit Logs{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="file-text" style="color:var(--blue);width:26px;height:26px;"></i> <span>System Audit Logs</span></h1>
+    <p>Administrative actions recorded with acting user, timestamp, and details.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>User ID</th>
+          <th>Action</th>
+          <th>Details</th>
+          <th>Timestamp</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td>{{ log.id }}</td>
+          <td>{{ log.user_id or 'System' }}</td>
+          <td><span class="badge badge-info">{{ log.action }}</span></td>
+          <td>{{ log.details or '—' }}</td>
+          <td>{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') if log.created_at else '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text-muted);">No audit log entries recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

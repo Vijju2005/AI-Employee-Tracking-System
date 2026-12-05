@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}User Management | Super Admin{% endblock %}
+{% block topbar_title %}Super Admin — User Management{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="users" style="color:var(--blue);width:26px;height:26px;"></i> <span>User Management</span></h1>
+    <p>Create Admin, HR, Supervisor, and Employee accounts, manage roles, and reset passwords.</p>
+  </div>
+</div>
+
+<!-- Create User Card -->
+<div class="card" style="margin-bottom:1.5rem;">
+  <div class="card-header"><h3><i data-lucide="user-plus"></i> <span>Create New Account</span></h3></div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('superadmin.create_user') }}" class="form-row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.75rem;align-items:end;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div>
+        <label class="form-label">Username *</label>
+        <input type="text" name="username" class="form-control" required placeholder="e.g. hr_manager"/>
+      </div>
+      <div>
+        <label class="form-label">Email *</label>
+        <input type="email" name="email" class="form-control" required placeholder="user@company.com"/>
+      </div>
+      <div>
+        <label class="form-label">Role *</label>
+        <select name="role" class="form-control">
+          <option value="admin">Admin</option>
+          <option value="hr">HR</option>
+          <option value="supervisor">Supervisor</option>
+          <option value="employee">Employee</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Temporary Password *</label>
+        <input type="password" name="password" class="form-control" required minlength="8" placeholder="Min 8 chars"/>
+      </div>
+      <div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Create User</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Users Table -->
+<div class="card">
+  <div class="card-header">
+    <h3><i data-lucide="shield"></i> <span>Registered Users ({{ users|length }})</span></h3>
+  </div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Username</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Last Login</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>{{ u.id }}</td>
+          <td><strong>{{ u.username }}</strong></td>
+          <td>{{ u.email }}</td>
+          <td><span class="badge badge-info">{{ u.role.value|upper }}</span></td>
+          <td>
+            {% if u.is_active %}
+              <span class="badge badge-success">Active</span>
+            {% else %}
+              <span class="badge badge-danger">Inactive</span>
+            {% endif %}
+          </td>
+          <td>{{ u.last_login.strftime('%Y-%m-%d %H:%M') if u.last_login else 'Never' }}</td>
+          <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+            {% if not u.is_superadmin and u.role.value != 'superadmin' %}
+            <form method="POST" action="{{ url_for('superadmin.toggle_user_status', user_id=u.id) }}" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+              <button type="submit" class="btn btn-sm btn-outline-navy">{{ 'Deactivate' if u.is_active else 'Activate' }}</button>
+            </form>
+            {% else %}
+              <span class="badge badge-secondary">Protected</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

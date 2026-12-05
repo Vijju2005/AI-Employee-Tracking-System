@@ -33,9 +33,11 @@ from app.models import (
 @pytest.fixture(scope="module")
 def seeded(app, db):
     with app.app_context():
-        dept = Department(name="Engineering")
-        db.session.add(dept)
-        db.session.flush()
+        dept = Department.query.filter_by(name="Engineering").first()
+        if not dept:
+            dept = Department(name="Engineering")
+            db.session.add(dept)
+            db.session.flush()
 
         c1 = Company(name="Alpha Corp", code="ALP", email="alpha@hrms360.test", status="active")
         c2 = Company(name="Beta Corp", code="BET", email="beta@hrms360.test", status="active")

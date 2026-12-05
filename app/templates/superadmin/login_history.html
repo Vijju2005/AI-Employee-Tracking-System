@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Login History | Super Admin{% endblock %}
+{% block topbar_title %}Super Admin — Login History{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="key" style="color:var(--blue);width:26px;height:26px;"></i> <span>Login History</span></h1>
+    <p>Latest authentication timestamps and account status across all users.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Last Login</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td><strong>{{ u.username }}</strong></td>
+          <td>{{ u.email }}</td>
+          <td><span class="badge badge-info">{{ u.role.value|upper }}</span></td>
+          <td>{{ 'Active' if u.is_active else 'Inactive' }}</td>
+          <td>{{ u.last_login.strftime('%Y-%m-%d %H:%M:%S') if u.last_login else 'Never' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

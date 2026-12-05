@@ -58,7 +58,27 @@
         </a>
         <a href="{{ url_for('roles.index') }}" class="nav-item {% if 'roles' in (request.endpoint or '') %}active{% endif %}">
           <span class="nav-icon"><i data-lucide="shield-check"></i></span>
-          <span class="nav-label">Roles &amp; RBAC</span>
+          <span class="nav-label">Roles &amp; Permissions</span>
+        </a>
+        <a href="{{ url_for('superadmin.users_list') }}" class="nav-item {% if request.endpoint == 'superadmin.users_list' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="user-cog"></i></span>
+          <span class="nav-label">User Management</span>
+        </a>
+        <a href="{{ url_for('superadmin.audit_logs') }}" class="nav-item {% if request.endpoint == 'superadmin.audit_logs' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="file-text"></i></span>
+          <span class="nav-label">Audit Logs</span>
+        </a>
+        <a href="{{ url_for('superadmin.login_history') }}" class="nav-item {% if request.endpoint == 'superadmin.login_history' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="key"></i></span>
+          <span class="nav-label">Login History</span>
+        </a>
+        <a href="{{ url_for('superadmin.system_settings') }}" class="nav-item {% if request.endpoint == 'superadmin.system_settings' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="settings"></i></span>
+          <span class="nav-label">System Settings</span>
+        </a>
+        <a href="{{ url_for('superadmin.system_health') }}" class="nav-item {% if request.endpoint == 'superadmin.system_health' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="database"></i></span>
+          <span class="nav-label">Database &amp; Backup</span>
         </a>
         <div class="sidebar-section-title" style="margin-top:0.5rem;">Corporate Operations</div>
       {% endif %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}System Settings | Super Admin{% endblock %}
+{% block topbar_title %}Super Admin — System Settings{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1><i data-lucide="settings" style="color:var(--blue);width:26px;height:26px;"></i> <span>System Configuration</span></h1>
+    <p>Active application runtime configuration and security parameters.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <table class="data-table">
+      <tbody>
+        <tr><td><strong>Application Timezone</strong></td><td>{{ cfg.TIMEZONE }}</td></tr>
+        <tr><td><strong>Session Lifetime</strong></td><td>{{ cfg.SESSION_LIFETIME }}</td></tr>
+        <tr><td><strong>Environment</strong></td><td>{{ cfg.ENV }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
