@@ -1221,3 +1221,37 @@ def system_health():
     except Exception:
         db_ok = False
     return render_template("superadmin/system_health.html", db_ok=db_ok, tables=tables)
+
+
+@superadmin_bp.route("/diagnostics/calendar-years", methods=["GET"])
+@login_required
+@superadmin_required
+def diagnostics_calendar_years():
+    """Temporary read-only diagnostic to inspect active dialect and calendar_years."""
+    from flask import jsonify
+    from app.models import CalendarYear
+
+    try:
+        dialect = db.engine.dialect.name
+        db_name = None
+        if dialect == "mysql":
+            db_name = db.session.execute(db.text("SELECT DATABASE()")).scalar()
+        years = CalendarYear.query.order_by(CalendarYear.id.asc()).all()
+        return jsonify({
+            "status": "ok",
+            "dialect": dialect,
+            "database": db_name,
+            "count": len(years),
+            "calendar_years": [
+                {
+                    "id": cy.id,
+                    "name": cy.name,
+                    "start_date": cy.start_date.isoformat() if cy.start_date else None,
+                    "end_date": cy.end_date.isoformat() if cy.end_date else None,
+                    "is_active": bool(cy.is_active),
+                }
+                for cy in years
+            ],
+        }), 200
+    except Exception:
+        return jsonify({"status": "error", "message": "Unable to retrieve diagnostic data."}), 500
