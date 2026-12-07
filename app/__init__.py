@@ -23,6 +23,10 @@ def create_app(config_class=None):
     # Ensure reports directory exists
     os.makedirs(flask_app.config.get("REPORTS_DIR", "app/static/reports"), exist_ok=True)
 
+    # Trust 1 upstream reverse proxy hop (Render) without trusting arbitrary client-spoofed headers
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    flask_app.wsgi_app = ProxyFix(flask_app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+
     # Init extensions
     db.init_app(flask_app)
     login_manager.init_app(flask_app)

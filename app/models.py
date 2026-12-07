@@ -1626,3 +1626,18 @@ class BroadcastMessage(db.Model):
 
 
 
+
+
+class RecoveryState(db.Model):
+    __tablename__ = "recovery_state"
+
+    id = Column(Integer, primary_key=True)
+    used_at = Column(DateTime, default=utcnow, nullable=False)
+
+
+class RecoveryAttempt(db.Model):
+    __tablename__ = "recovery_attempts"
+
+    id = Column(Integer, primary_key=True)
+    ip_address = Column(String(64), nullable=False, index=True)
+    attempted_at = Column(DateTime, default=utcnow, nullable=False, index=True)
