@@ -477,79 +477,87 @@ def superadmin_recover():
     """Persistent, atomic, rate-limited one-time Super Admin recovery."""
     import hmac
     import os
-    from flask import abort, jsonify
+    from flask import abort, current_app, jsonify
     from sqlalchemy.exc import IntegrityError
+    from werkzeug.exceptions import HTTPException
     from app.models import RecoveryState, RecoveryAttempt
 
     env_secret = (os.environ.get("SUPERADMIN_RECOVERY_SECRET") or "").strip()
     if not env_secret or len(env_secret) < 16:
         abort(404)
 
-    # Persistent one-time lock check
-    if db.session.get(RecoveryState, 1) is not None:
-        abort(404)
-
-    # Persistent rate limiting: max 5 failed attempts per IP in 15 minutes
-    client_ip = (request.remote_addr or "unknown")[:64]
-    cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=15)
-    recent_failures = RecoveryAttempt.query.filter(
-        RecoveryAttempt.ip_address == client_ip,
-        RecoveryAttempt.attempted_at >= cutoff,
-    ).count()
-    if recent_failures >= 5:
-        return jsonify({"status": "error", "message": "Too many failed recovery attempts. Try again later."}), 429
-
-    # Header-only secret validation
-    provided = (request.headers.get("X-Recovery-Secret") or "").strip()
-    if not provided or not hmac.compare_digest(provided, env_secret):
-        db.session.add(RecoveryAttempt(ip_address=client_ip))
-        db.session.commit()
-        abort(403)
-
-    # Ambiguity check for Super Admin accounts
-    sas = User.query.filter(
-        (User.role == UserRole.SUPERADMIN) | (User.is_superadmin == True)
-    ).all()
-    if len(sas) == 0:
-        return jsonify({"status": "error", "message": "No Super Admin account found."}), 404
-    if len(sas) > 1:
-        return jsonify({"status": "error", "message": "Multiple Super Admin accounts found; cannot safely auto-recover."}), 409
-
-    sa = sas[0]
-    payload = request.get_json(silent=True) or request.form or {}
-    new_username = (payload.get("new_username") or "").strip()
-    new_password = payload.get("new_password") or ""
-
-    if not new_password or len(new_password) < 8 or not any(c.isupper() for c in new_password) or not any(c.islower() for c in new_password) or not any(c.isdigit() for c in new_password):
-        return jsonify({
-            "status": "error",
-            "message": "new_password is required (min 8 chars, with uppercase, lowercase, and digit).",
-        }), 400
-
-    if new_username:
-        dup = User.query.filter(
-            db.func.lower(User.username) == new_username.lower(),
-            User.id != sa.id,
-        ).first()
-        if dup:
-            return jsonify({"status": "error", "message": "Username is already taken."}), 400
-        sa.username = new_username
-
-    sa.password_hash = generate_password_hash(new_password)
-    sa.is_active = True
-    if hasattr(sa, "is_verified"):
-        sa.is_verified = True
-
     try:
-        db.session.add(RecoveryState(id=1))
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        abort(404)
+        # Persistent one-time lock check
+        if db.session.get(RecoveryState, 1) is not None:
+            abort(404)
 
-    return jsonify({
-        "status": "ok",
-        "username": sa.username,
-        "email": sa.email,
-        "message": "Super Admin credentials updated. Remove SUPERADMIN_RECOVERY_SECRET from environment.",
-    }), 200
+        # Persistent rate limiting: max 5 failed attempts per IP in 15 minutes
+        client_ip = (request.remote_addr or "unknown")[:64]
+        cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=15)
+        recent_failures = RecoveryAttempt.query.filter(
+            RecoveryAttempt.ip_address == client_ip,
+            RecoveryAttempt.attempted_at >= cutoff,
+        ).count()
+        if recent_failures >= 5:
+            return jsonify({"status": "error", "message": "Too many failed recovery attempts. Try again later."}), 429
+
+        # Header-only secret validation
+        provided = (request.headers.get("X-Recovery-Secret") or "").strip()
+        if not provided or not hmac.compare_digest(provided, env_secret):
+            db.session.add(RecoveryAttempt(ip_address=client_ip))
+            db.session.commit()
+            abort(403)
+
+        # Ambiguity check for Super Admin accounts
+        sas = User.query.filter(
+            (User.role == UserRole.SUPERADMIN) | (User.is_superadmin == True)
+        ).all()
+        if len(sas) == 0:
+            return jsonify({"status": "error", "message": "No Super Admin account found."}), 404
+        if len(sas) > 1:
+            return jsonify({"status": "error", "message": "Multiple Super Admin accounts found; cannot safely auto-recover."}), 409
+
+        sa = sas[0]
+        payload = request.get_json(silent=True) or request.form or {}
+        new_username = (payload.get("new_username") or "").strip()
+        new_password = payload.get("new_password") or ""
+
+        if not new_password or len(new_password) < 8 or not any(c.isupper() for c in new_password) or not any(c.islower() for c in new_password) or not any(c.isdigit() for c in new_password):
+            return jsonify({
+                "status": "error",
+                "message": "new_password is required (min 8 chars, with uppercase, lowercase, and digit).",
+            }), 400
+
+        if new_username:
+            dup = User.query.filter(
+                db.func.lower(User.username) == new_username.lower(),
+                User.id != sa.id,
+            ).first()
+            if dup:
+                return jsonify({"status": "error", "message": "Username is already taken."}), 400
+            sa.username = new_username
+
+        sa.password_hash = generate_password_hash(new_password)
+        sa.is_active = True
+        if hasattr(sa, "is_verified"):
+            sa.is_verified = True
+
+        try:
+            db.session.add(RecoveryState(id=1))
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            abort(404)
+
+        return jsonify({
+            "status": "ok",
+            "username": sa.username,
+            "email": sa.email,
+            "message": "Super Admin credentials updated. Remove SUPERADMIN_RECOVERY_SECRET from environment.",
+        }), 200
+    except HTTPException:
+        raise
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.exception("Super Admin recovery failed: %s", type(exc).__name__)
+        return jsonify({"status": "error", "message": "Recovery failed due to an internal error."}), 500

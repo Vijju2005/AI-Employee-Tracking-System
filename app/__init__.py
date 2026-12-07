@@ -192,6 +192,13 @@ def create_app(config_class=None):
                     except Exception as loc_err:
                         flask_app.logger.warning("Error creating company_locations table: %s", loc_err)
 
+                from app.models import RecoveryState, RecoveryAttempt
+                for rec_model in (RecoveryState, RecoveryAttempt):
+                    try:
+                        rec_model.__table__.create(db.engine, checkfirst=True)
+                    except Exception as rec_err:
+                        flask_app.logger.warning("Error creating %s table: %s", rec_model.__tablename__, rec_err)
+
                 if "employees" in existing_tables:
                     cols = [c["name"] for c in inspector.get_columns("employees")]
                     if "company_name" not in cols:

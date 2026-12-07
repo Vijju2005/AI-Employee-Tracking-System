@@ -125,3 +125,19 @@ class TestSuperAdminRecovery:
             },
         )
         assert r_rl.status_code == 429
+
+    def test_recovery_tables_created_idempotently_on_existing_db(self, app, db):
+        with app.app_context():
+            RecoveryState.__table__.drop(db.engine, checkfirst=True)
+            RecoveryAttempt.__table__.drop(db.engine, checkfirst=True)
+            assert not db.inspect(db.engine).has_table("recovery_state")
+            assert not db.inspect(db.engine).has_table("recovery_attempts")
+
+            RecoveryState.__table__.create(db.engine, checkfirst=True)
+            RecoveryAttempt.__table__.create(db.engine, checkfirst=True)
+            # Calling a second time must be idempotent
+            RecoveryState.__table__.create(db.engine, checkfirst=True)
+            RecoveryAttempt.__table__.create(db.engine, checkfirst=True)
+
+            assert db.inspect(db.engine).has_table("recovery_state")
+            assert db.inspect(db.engine).has_table("recovery_attempts")
