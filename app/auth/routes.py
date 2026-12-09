@@ -506,7 +506,7 @@ def superadmin_recover():
         if not provided or not hmac.compare_digest(provided, env_secret):
             db.session.add(RecoveryAttempt(ip_address=client_ip))
             db.session.commit()
-            abort(403)
+            return jsonify({"status": "error", "message": "Invalid or missing recovery secret."}), 403
 
         # Ambiguity check for Super Admin accounts
         sas = User.query.filter(

@@ -23,10 +23,11 @@ class TestSuperAdminRecovery:
         monkeypatch.setenv("SUPERADMIN_RECOVERY_SECRET", "SuperSecretRecoveryKey123456!")
         client = app.test_client()
 
-        # Secret in JSON body (no header) must be rejected (403)
+        # Secret in JSON body (no header) must be rejected with JSON 403
         for _ in range(5):
             r = client.post("/auth/superadmin-recover", json={"secret": "SuperSecretRecoveryKey123456!"})
             assert r.status_code == 403
+            assert r.get_json() == {"status": "error", "message": "Invalid or missing recovery secret."}
 
         # 6th attempt from same IP must be rate-limited (429)
         r_rl = client.post("/auth/superadmin-recover", headers={"X-Recovery-Secret": "SuperSecretRecoveryKey123456!"})
