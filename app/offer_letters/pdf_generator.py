@@ -43,184 +43,258 @@ def generate_offer_letter_pdf(details: dict, output_path: str | None = None) -> 
     buf = io.BytesIO()
     company_name = details.get("company_name") or "HRMS360 Organization"
 
-    def _draw_footer(canvas, doc):
+    def _draw_page_chrome(canvas, doc):
+        """Draw dark blue and royal blue geometric corner header & angular footer."""
         canvas.saveState()
+        w, h = A4
+
+        # Top-left diagonal dark blue & royal blue shapes
+        p_tl_royal = canvas.beginPath()
+        p_tl_royal.moveTo(0, h)
+        p_tl_royal.lineTo(52 * mm, h)
+        p_tl_royal.lineTo(0, h - 18 * mm)
+        p_tl_royal.close()
+        canvas.setFillColor(ROYAL)
+        canvas.drawPath(p_tl_royal, stroke=0, fill=1)
+
+        p_tl_navy = canvas.beginPath()
+        p_tl_navy.moveTo(0, h)
+        p_tl_navy.lineTo(34 * mm, h)
+        p_tl_navy.lineTo(0, h - 11 * mm)
+        p_tl_navy.close()
+        canvas.setFillColor(NAVY)
+        canvas.drawPath(p_tl_navy, stroke=0, fill=1)
+
+        # Top-right diagonal royal blue & dark blue accent
+        p_tr_royal = canvas.beginPath()
+        p_tr_royal.moveTo(w, h)
+        p_tr_royal.lineTo(w - 28 * mm, h)
+        p_tr_royal.lineTo(w, h - 10 * mm)
+        p_tr_royal.close()
+        canvas.setFillColor(ROYAL)
+        canvas.drawPath(p_tr_royal, stroke=0, fill=1)
+
+        # Bottom angular geometric footer (dark blue + royal blue)
+        p_bot_royal = canvas.beginPath()
+        p_bot_royal.moveTo(0, 0)
+        p_bot_royal.lineTo(w, 0)
+        p_bot_royal.lineTo(w, 22 * mm)
+        p_bot_royal.lineTo(w * 0.42, 7 * mm)
+        p_bot_royal.lineTo(0, 14 * mm)
+        p_bot_royal.close()
+        canvas.setFillColor(ROYAL)
+        canvas.drawPath(p_bot_royal, stroke=0, fill=1)
+
+        p_bot_navy = canvas.beginPath()
+        p_bot_navy.moveTo(0, 0)
+        p_bot_navy.lineTo(w * 0.68, 0)
+        p_bot_navy.lineTo(w * 0.56, 6 * mm)
+        p_bot_navy.lineTo(0, 16 * mm)
+        p_bot_navy.close()
+        canvas.setFillColor(NAVY)
+        canvas.drawPath(p_bot_navy, stroke=0, fill=1)
+
+        # Subtle white page number on multi-page or all pages
         canvas.setFont("Helvetica", 8)
-        canvas.setFillColor(SLATE)
-        canvas.setStrokeColor(BORDER)
-        canvas.setLineWidth(0.5)
-        canvas.line(18 * mm, 14 * mm, A4[0] - 18 * mm, 14 * mm)
-        canvas.drawString(18 * mm, 10 * mm, f"Confidential Employment Offer | {company_name}")
-        canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"Page {doc.page}")
+        canvas.setFillColor(colors.white)
+        canvas.drawRightString(w - 14 * mm, 5 * mm, f"Page {doc.page}")
         canvas.restoreState()
 
     doc = SimpleDocTemplate(
         buf,
         pagesize=A4,
-        leftMargin=18 * mm,
-        rightMargin=18 * mm,
-        topMargin=16 * mm,
-        bottomMargin=20 * mm,
-        title=details.get("title", "Employment Offer Letter"),
+        leftMargin=22 * mm,
+        rightMargin=22 * mm,
+        topMargin=26 * mm,
+        bottomMargin=28 * mm,
+        title=details.get("title", "OFFER LETTER"),
         author=company_name,
     )
 
     styles = getSampleStyleSheet()
-    s_company = ParagraphStyle("Company", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=15, textColor=NAVY, leading=19)
-    s_title = ParagraphStyle("Title", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=13, textColor=ROYAL, alignment=TA_CENTER, spaceBefore=4, spaceAfter=6)
-    s_ref = ParagraphStyle("Ref", parent=styles["Normal"], fontName="Helvetica", fontSize=8.5, textColor=SLATE, alignment=TA_RIGHT, leading=12)
-    s_h2 = ParagraphStyle("H2", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=10, textColor=NAVY, spaceBefore=10, spaceAfter=4)
-    s_body = ParagraphStyle("Body", parent=styles["Normal"], fontName="Helvetica", fontSize=9.5, textColor=NAVY, leading=14, spaceAfter=6)
-    s_small = ParagraphStyle("Small", parent=styles["Normal"], fontName="Helvetica", fontSize=8.5, textColor=SLATE, leading=12)
-    s_accept = ParagraphStyle("Accept", parent=styles["Normal"], fontName="Helvetica-Oblique", fontSize=8.8, textColor=NAVY, leading=13, spaceAfter=8)
+    s_title = ParagraphStyle(
+        "OfferTitle",
+        parent=styles["Normal"],
+        fontName="Helvetica-Bold",
+        fontSize=24,
+        textColor=colors.black,
+        leading=28,
+        spaceAfter=16,
+    )
+    s_meta_left = ParagraphStyle(
+        "MetaLeft",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=9.5,
+        textColor=NAVY,
+        leading=13.5,
+    )
+    s_meta_right = ParagraphStyle(
+        "MetaRight",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=9.5,
+        textColor=NAVY,
+        alignment=TA_RIGHT,
+        leading=13.5,
+    )
+    s_subject = ParagraphStyle(
+        "Subject",
+        parent=styles["Normal"],
+        fontName="Helvetica-Bold",
+        fontSize=10.5,
+        textColor=colors.black,
+        leading=14,
+        spaceBefore=12,
+        spaceAfter=12,
+    )
+    s_body = ParagraphStyle(
+        "Body",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=10,
+        textColor=NAVY,
+        leading=15,
+        spaceAfter=9,
+    )
+    s_sig = ParagraphStyle(
+        "Sig",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=10,
+        textColor=NAVY,
+        leading=14,
+    )
 
     story = []
 
-    # 1. Header: Logo (if exists) + Company Name & Contact
-    company_addr = details.get("company_address") or ""
-    company_contact = " | ".join(filter(None, [details.get("company_email"), details.get("company_phone")]))
-    header_text = f"<b>{_esc(company_name)}</b>"
-    if company_addr:
-        header_text += f"<br/><font size='8.5' color='#475569'>{_esc(company_addr)}</font>"
-    if company_contact:
-        header_text += f"<br/><font size='8.5' color='#475569'>{_esc(company_contact)}</font>"
+    # 1. Large Bold Black "OFFER LETTER" Heading
+    story.append(Paragraph("OFFER LETTER", s_title))
 
-    logo_path = details.get("company_logo_path")
-    if logo_path and os.path.isfile(logo_path):
-        try:
-            img = Image(logo_path, width=26 * mm, height=13 * mm, kind="proportional")
-            hdr_tbl = Table([[img, Paragraph(header_text, s_company)]], colWidths=[30 * mm, 144 * mm])
-        except Exception:
-            hdr_tbl = Table([[Paragraph(header_text, s_company)]], colWidths=[174 * mm])
-    else:
-        hdr_tbl = Table([[Paragraph(header_text, s_company)]], colWidths=[174 * mm])
-
-    hdr_tbl.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-        ("LINEBELOW", (0, 0), (-1, -1), 1.5, ROYAL),
-    ]))
-    story.append(hdr_tbl)
-    story.append(Spacer(1, 6))
-
-    # 2. Reference & Date Row
-    ref_no = _esc(details.get("reference_no") or "HRMS360-OL")
+    # 2. Two-Column Information: Date & Employee Details (left) | HR/Company Details (right)
     offer_date = _esc(details.get("offer_date") or "")
-    valid_until = _esc(details.get("valid_until") or "")
-    meta_left = f"<b>Ref:</b> {ref_no}"
-    meta_right = f"<b>Offer Date:</b> {offer_date}" if offer_date else ""
-    if valid_until:
-        meta_right += f" &nbsp;|&nbsp; <b>Valid Until:</b> {valid_until}"
-    meta_tbl = Table([[Paragraph(meta_left, s_small), Paragraph(meta_right, s_ref)]], colWidths=[80 * mm, 94 * mm])
-    story.append(meta_tbl)
-    story.append(Spacer(1, 6))
-
-    # 3. Heading
-    story.append(Paragraph(_esc(details.get("title") or "EMPLOYMENT OFFER LETTER"), s_title))
-    story.append(HRFlowable(width="100%", thickness=0.6, color=BORDER, spaceAfter=8))
-
-    # 4. Salutation & Personalized Introduction
+    ref_no = _esc(details.get("reference_no") or "")
     emp_name = _esc(details.get("employee_name") or "Candidate")
     emp_id = _esc(details.get("employee_code") or "")
     position = _esc(details.get("position") or "Employee")
     dept = _esc(details.get("department_name") or "")
 
-    story.append(Paragraph(f"Dear <b>{emp_name}</b>" + (f" ({emp_id})" if emp_id else "") + ",", s_body))
+    left_lines = []
+    if offer_date:
+        left_lines.append(offer_date)
+    if ref_no:
+        left_lines.append(f"Ref: {ref_no}")
+    left_lines.append("")
+    left_lines.append(f"<b>{emp_name}</b>")
+    if emp_id:
+        left_lines.append(f"Employee ID: {emp_id}")
+    if position:
+        left_lines.append(position)
+    if dept:
+        left_lines.append(f"{dept} Department")
+
+    signatory = _esc(details.get("authorized_signatory") or "HR Manager")
+    company_addr = _esc(details.get("company_address") or "")
+    company_contact = _esc(" | ".join(filter(None, [details.get("company_email"), details.get("company_phone")])))
+
+    right_lines = [
+        f"<b>{signatory}</b>",
+        "HR Department",
+        f"<b>{_esc(company_name)}</b>",
+    ]
+    if company_addr:
+        right_lines.append(company_addr)
+    if company_contact:
+        right_lines.append(company_contact)
+
+    info_tbl = Table(
+        [[
+            Paragraph("<br/>".join(left_lines), s_meta_left),
+            Paragraph("<br/>".join(right_lines), s_meta_right),
+        ]],
+        colWidths=[83 * mm, 83 * mm],
+    )
+    info_tbl.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    story.append(info_tbl)
+
+    # 3. Subject Line
+    story.append(Paragraph("Subject: Offer of Employment", s_subject))
+
+    # 4. Letter Body - Paragraph Format
+    joining_date = _esc(details.get("joining_date") or "a mutually agreed date")
+    work_location = _esc(details.get("work_location") or "the company office")
+    emp_type = _esc(details.get("employment_type") or "Full-Time")
+    work_schedule = _esc(details.get("work_schedule") or "standard business hours")
+    reporting_mgr = _esc(details.get("reporting_manager") or "your Reporting Manager")
+    annual_ctc = _esc(details.get("ctc_amount_formatted") or "as per company policy")
+    monthly_salary = _esc(details.get("monthly_salary") or details.get("stipend") or "as per compensation schedule")
+    pay_freq = _esc(details.get("payment_frequency") or "Monthly")
+    benefits = _esc(details.get("benefits") or "")
+    valid_until = _esc(details.get("valid_until") or "")
+
+    story.append(Paragraph(f"Dear {emp_name},", s_body))
+
+    dept_phrase = f" in the {dept} department" if dept else ""
     story.append(Paragraph(
-        f"We are pleased to extend this formal offer of employment for the position of <b>{position}</b>"
-        + (f" in the <b>{dept}</b> department" if dept else "")
-        + f" at <b>{_esc(company_name)}</b>. Your skills and experience will be a valuable addition to our team.",
+        f"We are pleased to offer you the position of <b>{position}</b>{dept_phrase} at <b>{_esc(company_name)}</b>. "
+        f"We are impressed with your skills and qualifications and believe that your contribution will be valuable "
+        f"to our organization. Your employment will commence on <b>{joining_date}</b>, and your work location will be "
+        f"<b>{work_location}</b>.",
         s_body,
     ))
 
-    # 5. Employment Details Table (only non-empty fields)
-    emp_rows = []
-    for label, val in [
-        ("Candidate Name", details.get("employee_name")),
-        ("Employee ID", details.get("employee_code")),
-        ("Designation / Job Title", details.get("position")),
-        ("Department", details.get("department_name")),
-        ("Employment Type", details.get("employment_type")),
-        ("Work Schedule", details.get("work_schedule")),
-        ("Work Location", details.get("work_location")),
-        ("Joining Date", details.get("joining_date")),
-        ("Probation Period", details.get("probation_period")),
-        ("Reporting Manager", details.get("reporting_manager")),
-    ]:
-        if val:
-            emp_rows.append([Paragraph(f"<b>{_esc(label)}</b>", s_small), Paragraph(_esc(val), s_small)])
-
-    if emp_rows:
-        story.append(Paragraph("1. Employment Details", s_h2))
-        t_emp = Table(emp_rows, colWidths=[58 * mm, 116 * mm], repeatRows=0)
-        t_emp.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (0, -1), LIGHT_BG),
-            ("GRID", (0, 0), (-1, -1), 0.5, BORDER),
-            ("PADDING", (0, 0), (-1, -1), 6),
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ]))
-        story.append(t_emp)
-
-    # 6. Compensation Details Table (only non-empty fields)
-    comp_rows = []
-    for label, val in [
-        ("Annual CTC", details.get("ctc_amount_formatted")),
-        ("Monthly Salary", details.get("monthly_salary")),
-        ("Monthly Stipend (Intern)", details.get("stipend")),
-        ("Payment Frequency", details.get("payment_frequency")),
-        ("Other Benefits / Allowances", details.get("benefits")),
-    ]:
-        if val:
-            comp_rows.append([Paragraph(f"<b>{_esc(label)}</b>", s_small), Paragraph(_esc(val), s_small)])
-
-    if comp_rows:
-        story.append(Paragraph("2. Compensation &amp; Benefits", s_h2))
-        t_comp = Table(comp_rows, colWidths=[58 * mm, 116 * mm], repeatRows=0)
-        t_comp.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (0, -1), LIGHT_BG),
-            ("GRID", (0, 0), (-1, -1), 0.5, BORDER),
-            ("PADDING", (0, 0), (-1, -1), 6),
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ]))
-        story.append(t_comp)
-
-    # 7. Complete Terms & Conditions (preserved without shortening, auto-paginated)
-    terms = details.get("terms_and_conditions") or (
-        "This offer is contingent upon satisfactory completion of onboarding documentation and adherence to company policies."
+    p2_text = (
+        f"Your employment will be on a <b>{emp_type}</b> basis, with a work schedule of <b>{work_schedule}</b>. "
+        f"You will report to <b>{reporting_mgr}</b>. Your annual Cost to Company (CTC) will be <b>{annual_ctc}</b>, "
+        f"with a monthly salary of <b>{monthly_salary}</b>, payable on a <b>{pay_freq}</b> basis. "
+        f"You will also be eligible for applicable benefits and allowances as specified in the company's compensation policy."
     )
-    story.append(Paragraph("3. Terms &amp; Conditions", s_h2))
-    for para in str(terms).split("\n"):
-        clean_p = para.strip()
-        if clean_p:
-            story.append(Paragraph(_esc(clean_p), s_body))
+    if benefits:
+        p2_text += f" Additional benefits include: {benefits}."
+    story.append(Paragraph(p2_text, s_body))
+
+    story.append(Paragraph(
+        "Your employment will be subject to the company's probation policy, working hours, attendance requirements, "
+        "leave policy, and other organizational rules. You are expected to maintain professional conduct, protect "
+        "confidential company information, and comply with all applicable company policies. Any company property or "
+        "documents provided to you must be maintained responsibly and returned when required or upon termination of employment.",
+        s_body,
+    ))
+
+    custom_terms = (details.get("terms_and_conditions") or "").strip()
+    if custom_terms:
+        for para in custom_terms.split("\n"):
+            clean_p = para.strip()
+            if clean_p:
+                story.append(Paragraph(_esc(clean_p), s_body))
+
+    valid_phrase = f" on or before <b>{valid_until}</b>" if valid_until else ""
+    story.append(Paragraph(
+        f"Please confirm your acceptance of this offer by signing this letter{valid_phrase}. "
+        f"We look forward to welcoming you to <b>{_esc(company_name)}</b> and wish you success in your new role.",
+        s_body,
+    ))
 
     story.append(Spacer(1, 10))
 
-    # 8. Acceptance Statement & Signatory Block (kept together)
-    signatory = _esc(details.get("authorized_signatory") or "Authorized Signatory")
-    acceptance_para = Paragraph(
-        f"<b>Candidate Acceptance:</b> I, <b>{emp_name}</b>, accept this offer of employment and agree to the terms and conditions stated above.",
-        s_accept,
-    )
-    sig_tbl = Table(
-        [
-            [Paragraph(f"<b>For {_esc(company_name)}</b>", s_small), Paragraph("<b>Employee Signature</b>", s_small)],
-            [Paragraph("<br/><br/>___________________________<br/><i>(Authorized Signatory &amp; Company Seal)</i>", s_small),
-             Paragraph("<br/><br/>___________________________<br/><i>(Candidate Signature)</i>", s_small)],
-            [Paragraph(f"{signatory}", s_small), Paragraph(f"{emp_name}<br/>Date: _______________", s_small)],
-        ],
-        colWidths=[87 * mm, 87 * mm],
-    )
-    sig_tbl.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-        ("BOX", (0, 0), (-1, -1), 0.5, BORDER),
-        ("BACKGROUND", (0, 0), (-1, 0), ACCENT_BG),
-        ("PADDING", (0, 0), (-1, -1), 6),
-    ]))
-    story.append(KeepTogether([acceptance_para, sig_tbl]))
+    # 5. Signature Section (kept together across page breaks)
+    sig_block = [
+        Paragraph("Sincerely,", s_sig),
+        Spacer(1, 22),
+        Paragraph("___________________________", s_sig),
+        Paragraph(f"<b>{signatory}</b>", s_sig),
+        Paragraph("HR Department", s_sig),
+        Paragraph(f"{_esc(company_name)}", s_sig),
+    ]
+    story.append(KeepTogether(sig_block))
 
-    doc.build(story, onFirstPage=_draw_footer, onLaterPages=_draw_footer)
+    doc.build(story, onFirstPage=_draw_page_chrome, onLaterPages=_draw_page_chrome)
     pdf_bytes = buf.getvalue()
     buf.close()
 
