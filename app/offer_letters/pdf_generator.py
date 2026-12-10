@@ -4,7 +4,7 @@ import io
 import os
 from xml.sax.saxutils import escape
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
@@ -154,8 +154,31 @@ def generate_offer_letter_pdf(details: dict, output_path: str | None = None) -> 
         fontName="Helvetica",
         fontSize=10,
         textColor=NAVY,
+        alignment=TA_JUSTIFY,
         leading=15,
         spaceAfter=9,
+    )
+    s_terms_heading = ParagraphStyle(
+        "TermsHeading",
+        parent=styles["Normal"],
+        fontName="Helvetica-Bold",
+        fontSize=10.5,
+        textColor=colors.black,
+        leading=14,
+        spaceBefore=6,
+        spaceAfter=6,
+    )
+    s_term = ParagraphStyle(
+        "TermItem",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=10,
+        textColor=NAVY,
+        alignment=TA_JUSTIFY,
+        leading=14.5,
+        leftIndent=14,
+        firstLineIndent=-14,
+        spaceAfter=6,
     )
     s_sig = ParagraphStyle(
         "Sig",
@@ -259,13 +282,17 @@ def generate_offer_letter_pdf(details: dict, output_path: str | None = None) -> 
         p2_text += f" Additional benefits include: {benefits}."
     story.append(Paragraph(p2_text, s_body))
 
-    story.append(Paragraph(
-        "Your employment will be subject to the company's probation policy, working hours, attendance requirements, "
-        "leave policy, and other organizational rules. You are expected to maintain professional conduct, protect "
-        "confidential company information, and comply with all applicable company policies. Any company property or "
-        "documents provided to you must be maintained responsibly and returned when required or upon termination of employment.",
-        s_body,
-    ))
+    story.append(Paragraph("Terms and Conditions", s_terms_heading))
+    standard_terms = [
+        ("1. Acceptance of Offer:", "Please sign and return a copy of this offer letter to confirm your acceptance of employment."),
+        ("2. Employment Commencement:", f"Your employment will commence on <b>{joining_date}</b>, subject to completion of onboarding formalities."),
+        ("3. Salary and Benefits:", f"Your annual Cost to Company (CTC) will be <b>{annual_ctc}</b>, payable on a <b>{pay_freq}</b> basis, along with applicable company benefits."),
+        ("4. Confidentiality:", "You are expected to maintain strict confidentiality regarding all proprietary, client, and organizational information."),
+        ("5. Company Policies:", "Your employment will be governed by the company's probation policy, working hours, attendance requirements, leave policy, and code of conduct."),
+        ("6. Termination of Employment:", "Either party may terminate employment in accordance with the notice period and terms specified in company policy."),
+    ]
+    for title_part, desc_part in standard_terms:
+        story.append(Paragraph(f"<b>{title_part}</b> {desc_part}", s_term))
 
     custom_terms = (details.get("terms_and_conditions") or "").strip()
     if custom_terms:
