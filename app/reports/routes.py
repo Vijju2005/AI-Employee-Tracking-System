@@ -91,6 +91,14 @@ def index(report_type="expense"):
     employees = Employee.query.order_by(Employee.full_name).all() if current_user.is_hr_or_admin else []
     calendar_years = CalendarYear.query.order_by(CalendarYear.start_date.desc()).all()
     expense_types = ExpenseType.query.order_by(ExpenseType.name.asc()).all()
+    joining_years = sorted(
+        {
+            e.joining_calendar_year.start_date.year
+            for e in Employee.query.all()
+            if e.joining_calendar_year and e.joining_calendar_year.start_date
+        },
+        reverse=True,
+    )
 
     # Get filter query parameters
     from_date_str = request.args.get("from_date", "").strip()
@@ -99,6 +107,7 @@ def index(report_type="expense"):
     selected_emp_id = request.args.get("employee_id", "").strip()
     selected_dept_id = request.args.get("dept_id", "").strip()
     selected_cy_id = request.args.get("calendar_year", "").strip()
+    selected_joining_year = request.args.get("joining_year", "").strip()
     selected_exp_type_id = request.args.get("expense_type_id", "").strip()
     status_filter = request.args.get("status", "").strip()
     category_filter = request.args.get("category", "").strip()
@@ -125,6 +134,7 @@ def index(report_type="expense"):
         per_page=per_page,
         calendar_year_id=selected_cy_id,
         expense_type_id=selected_exp_type_id,
+        joining_year=selected_joining_year,
     )
 
     return render_template(
@@ -134,8 +144,10 @@ def index(report_type="expense"):
         departments=departments,
         employees=employees,
         calendar_years=calendar_years,
+        joining_years=joining_years,
         expense_types=expense_types,
         selected_cy_id=selected_cy_id,
+        selected_joining_year=selected_joining_year,
         selected_exp_type_id=selected_exp_type_id,
         from_date=from_date_str,
         to_date=to_date_str,
@@ -172,6 +184,7 @@ def export_report(report_type):
     selected_emp_id = request.args.get("employee_id", "").strip()
     selected_dept_id = request.args.get("dept_id", "").strip()
     selected_cy_id = request.args.get("calendar_year", "").strip()
+    selected_joining_year = request.args.get("joining_year", "").strip()
     selected_exp_type_id = request.args.get("expense_type_id", "").strip()
     status_filter = request.args.get("status", "").strip()
     category_filter = request.args.get("category", "").strip()
@@ -225,7 +238,7 @@ def export_report(report_type):
 
 # ── Report Data Builders ───────────────────────────────────────────────────────
 
-def _fetch_report_data(report_type, from_date, to_date, target_date, employee_id, dept_id, status, category, search_q, page, per_page, calendar_year_id="", expense_type_id=""):
+def _fetch_report_data(report_type, from_date, to_date, target_date, employee_id, dept_id, status, category, search_q, page, per_page, calendar_year_id="", expense_type_id="", joining_year=""):
     """Executes filtered queries and prepares tabular rows and export records."""
     if report_type == "expense":
         return _build_expense_report(from_date, to_date, employee_id, dept_id, status, category, search_q, page, per_page, calendar_year_id=calendar_year_id, expense_type_id=expense_type_id)

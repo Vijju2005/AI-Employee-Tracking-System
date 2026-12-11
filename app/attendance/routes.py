@@ -246,14 +246,10 @@ def history():
 @attendance_bp.route("/checkin", methods=["POST"])
 @login_required
 def checkin():
-    if current_user.is_admin:
-        flash("Admins cannot check in.", "warning")
-        return redirect(url_for("dashboard.admin_dashboard"))
-
     employee = current_user.employee
     if not employee:
         flash("No employee record linked to your account.", "danger")
-        return redirect(url_for("dashboard.employee_dashboard"))
+        return redirect(url_for("dashboard.admin_dashboard" if current_user.is_admin else "dashboard.employee_dashboard"))
 
     today = local_today()
     # Check for active (non-checked-out) attendance session first

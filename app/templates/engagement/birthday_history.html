@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Birthday Email History | HRMS360{% endblock %}
+{% block page_title %}Birthday Email Delivery History{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:1.25rem;">
+  <div class="card-header"><h3 style="margin:0;">Send Birthday Greeting Email</h3></div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('engagement.send_birthday_email') }}" id="bdayEmailForm" class="grid-2" style="gap:1rem;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div class="form-group">
+        <label class="form-label">Recipient Scope</label>
+        <select name="recipient_scope" id="bdayScope" class="form-control">
+          <option value="individual">Individual Employee</option>
+          <option value="department">Specific Department</option>
+          <option value="organization">Entire Organization</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Birthday Theme</label>
+        <select name="theme" id="bdayTheme" class="form-control">
+          {% for th in ['Corporate Blue', 'Elegant Gold', 'Colorful Celebration', 'Minimal Professional', 'Floral Birthday', 'Modern Gradient'] %}
+          <option value="{{ th }}">{{ th }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group" style="grid-column:1 / -1;">
+        <label class="form-label">Greeting Message (Editable)</label>
+        <textarea name="message" id="bdayMessage" class="form-control" rows="3" placeholder="Wishing you a wonderful birthday and a successful year ahead!"></textarea>
+      </div>
+      <div style="grid-column:1 / -1;display:flex;gap:0.75rem;flex-wrap:wrap;">
+        <button type="button" id="bdayPreviewBtn" class="btn btn-outline btn-sm">Preview Email</button>
+        <button type="submit" class="btn btn-primary btn-sm">Send Birthday Email</button>
+      </div>
+    </form>
+    <div id="bdayPreviewBox" style="display:none;margin-top:1rem;padding:1rem;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">
+      <div style="font-weight:700;color:#0f172a;margin-bottom:0.35rem;" id="bdayPreviewTheme"></div>
+      <div style="color:#334155;font-size:0.9rem;" id="bdayPreviewBody"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+    <h3 style="margin:0;">Birthday Email Delivery History</h3>
+    <a href="{{ url_for('engagement.birthdays') }}" class="btn btn-outline btn-sm">Back to Birthdays</a>
+  </div>
+  <div class="card-body table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Employee ID</th>
+          <th>Year</th>
+          <th>Theme</th>
+          <th>Recipient Email</th>
+          <th>Status</th>
+          <th>Sent At</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td>#{{ log.employee_id }}</td>
+          <td>{{ log.birthday_year }}</td>
+          <td>{{ log.theme }}</td>
+          <td>{{ log.recipient_email or '—' }}</td>
+          <td>
+            {% if log.status == 'Sent' %}<span class="badge badge-success">Sent</span>
+            {% else %}<span class="badge badge-danger">{{ log.status }}</span>{% endif %}
+          </td>
+          <td>{{ log.sent_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No birthday emails recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var btn = document.getElementById('bdayPreviewBtn');
+  var box = document.getElementById('bdayPreviewBox');
+  var th = document.getElementById('bdayTheme');
+  var msg = document.getElementById('bdayMessage');
+  if (!btn || !box) return;
+  btn.addEventListener('click', function () {
+    document.getElementById('bdayPreviewTheme').textContent = 'Theme: ' + (th ? th.value : 'Corporate Blue');
+    document.getElementById('bdayPreviewBody').textContent = (msg && msg.value.trim()) ? msg.value.trim() : 'Wishing you a wonderful birthday and a successful year ahead!';
+    box.style.display = 'block';
+  });
+})();
+</script>
+{% endblock %}

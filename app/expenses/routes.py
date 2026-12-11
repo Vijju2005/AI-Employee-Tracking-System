@@ -158,6 +158,15 @@ def index():
         )
 
     expenses = query.order_by(Expense.expense_date.desc(), Expense.created_at.desc()).all()
+    import calendar
+    today = date.today()
+    m = today.month - 2
+    y = today.year
+    if m <= 0:
+        m += 12
+        y -= 1
+    max_day = calendar.monthrange(y, m)[1]
+    min_exp_date = date(y, m, min(today.day, max_day))
     calendar_years = CalendarYear.query.order_by(CalendarYear.start_date.desc()).all()
     expense_types = ExpenseType.query.order_by(ExpenseType.name.asc()).all()
     employees = (
@@ -229,8 +238,20 @@ def submit_expense():
     if ExpenseType.query.count() == 0:
         from app.expenses.seeder import seed_default_expense_types
         seed_default_expense_types()
+    import calendar
+    today = date.today()
+    m = today.month - 2
+    y = today.year
+    if m <= 0:
+        m += 12
+        y -= 1
+    max_day = calendar.monthrange(y, m)[1]
+    min_exp_date = date(y, m, min(today.day, max_day))
     calendar_years = CalendarYear.query.order_by(CalendarYear.start_date.desc()).all()
-    active_cy = CalendarYear.query.filter_by(is_active=True).order_by(CalendarYear.start_date.desc()).first()
+    default_cy = (
+        CalendarYear.get_calendar_year_for_date(today)
+        or CalendarYear.query.filter_by(is_active=True).order_by(CalendarYear.start_date.desc()).first()
+    )
     expense_types = ExpenseType.query.filter_by(is_active=True).order_by(ExpenseType.name.asc()).all()
     employees = Employee.query.order_by(Employee.full_name.asc()).all() if current_user.is_hr_or_admin else []
 
@@ -298,7 +319,10 @@ def submit_expense():
             except (ValueError, TypeError):
                 cy_obj = None
         if not cy_obj:
-            cy_obj = active_cy
+            cy_obj = CalendarYear.query.filter(
+                CalendarYear.start_date <= exp_date,
+                CalendarYear.end_date >= exp_date,
+            ).first() or default_cy
 
         # Handle receipt file validation & storage
         receipt_path = None
@@ -323,6 +347,20 @@ def submit_expense():
             receipt_file.save(os.path.join(save_dir, stored_name))
             receipt_path = stored_name
             receipt_filename = orig_name
+
+        if exp_date < min_exp_date or exp_date > today:
+            flash(
+                f"Expense Date must be between {min_exp_date.strftime('%Y-%m-%d')} and {today.strftime('%Y-%m-%d')} (within the previous two calendar months and not in the future).",
+                "danger",
+            )
+            return redirect(url_for("expenses.submit_expense"))
+
+        if cy_id and cy_obj and not (cy_obj.start_date <= exp_date <= cy_obj.end_date):
+            flash("Selected Calendar Year does not match the Expense Date.", "danger")
+            return redirect(url_for("expenses.submit_expense"))
+        if not cy_obj:
+            flash("No configured Calendar Year covers the selected Expense Date.", "danger")
+            return redirect(url_for("expenses.submit_expense"))
 
         exp_num = _next_expense_number(exp_date.year)
         exp = Expense(
@@ -387,10 +425,12 @@ def submit_expense():
     return render_template(
         "expenses/submit.html",
         calendar_years=calendar_years,
-        active_cy=active_cy,
+        default_cy=default_cy,
         expense_types=expense_types,
         employees=employees,
-        today_str=date.today().isoformat(),
+        today_str=today.isoformat(),
+        min_date_str=min_exp_date.isoformat(),
+        max_date_str=today.isoformat(),
     )
 
 

@@ -36,11 +36,31 @@
       </div>
       <div class="form-group">
         <label class="form-label">Designation / Job Title *</label>
-        <input type="text" name="position" class="form-control" placeholder="e.g., Senior Software Engineer" required/>
+        <select name="position" class="form-control" required data-other-target="otherOfferPositionGroup">
+          <option value="">-- Select Designation --</option>
+          {% for opt in get_dropdown_options('designation') %}
+          <option value="{{ opt }}">{{ opt }}</option>
+          {% endfor %}
+          <option value="__other__">Other</option>
+        </select>
+        <div id="otherOfferPositionGroup" class="other-input-group">
+          <label class="form-label" style="font-size:0.8rem;">Enter Custom Designation <span class="req">*</span></label>
+          <input type="text" name="custom_position" class="form-control" placeholder="Enter Custom Designation" maxlength="120"/>
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">Department</label>
-        <input type="text" name="department_name" class="form-control" placeholder="e.g., Engineering"/>
+        <select name="department_name" class="form-control" data-other-target="otherOfferDeptGroup">
+          <option value="">-- Select Department --</option>
+          {% for opt in get_dropdown_options('department') %}
+          <option value="{{ opt }}">{{ opt }}</option>
+          {% endfor %}
+          <option value="__other__">Other</option>
+        </select>
+        <div id="otherOfferDeptGroup" class="other-input-group">
+          <label class="form-label" style="font-size:0.8rem;">Enter Custom Department <span class="req">*</span></label>
+          <input type="text" name="custom_department_name" class="form-control" placeholder="Enter Custom Department" maxlength="120"/>
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">Company Name</label>
@@ -48,7 +68,17 @@
       </div>
       <div class="form-group">
         <label class="form-label">Work Location</label>
-        <input type="text" name="work_location" class="form-control" placeholder="e.g., Bengaluru / Hybrid"/>
+        <select name="work_location" class="form-control" data-other-target="otherOfferWorkLocGroup">
+          <option value="">-- Select Work Location --</option>
+          {% for opt in get_dropdown_options('work_location') %}
+          <option value="{{ opt }}">{{ opt }}</option>
+          {% endfor %}
+          <option value="__other__">Other</option>
+        </select>
+        <div id="otherOfferWorkLocGroup" class="other-input-group">
+          <label class="form-label" style="font-size:0.8rem;">Enter Custom Work Location <span class="req">*</span></label>
+          <input type="text" name="custom_work_location" class="form-control" placeholder="Enter Custom Work Location" maxlength="120"/>
+        </div>
       </div>
     </div>
   </div>
@@ -72,7 +102,17 @@
       </div>
       <div class="form-group">
         <label class="form-label">Work Schedule</label>
-        <input type="text" name="work_schedule" class="form-control" placeholder="e.g., Mon-Fri, 9:30 AM - 6:30 PM"/>
+        <select name="work_schedule" class="form-control" data-other-target="otherOfferWorkSchedGroup">
+          <option value="">-- Select Work Schedule --</option>
+          {% for opt in get_dropdown_options('work_schedule') %}
+          <option value="{{ opt }}">{{ opt }}</option>
+          {% endfor %}
+          <option value="__other__">Other</option>
+        </select>
+        <div id="otherOfferWorkSchedGroup" class="other-input-group">
+          <label class="form-label" style="font-size:0.8rem;">Enter Custom Work Schedule <span class="req">*</span></label>
+          <input type="text" name="custom_work_schedule" class="form-control" placeholder="Enter Custom Work Schedule" maxlength="120"/>
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">Joining Date</label>

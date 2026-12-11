@@ -192,12 +192,52 @@ def create_app(config_class=None):
                     except Exception as loc_err:
                         flask_app.logger.warning("Error creating company_locations table: %s", loc_err)
 
-                from app.models import RecoveryState, RecoveryAttempt
-                for rec_model in (RecoveryState, RecoveryAttempt):
+                from app.models import (
+                    RecoveryState, RecoveryAttempt,
+                    LoginHistory, SystemSetting, DatabaseBackupLog, AuditLog,
+                    Meeting, PolicyAcknowledgement, BirthdayEmailLog,
+                )
+                for rec_model in (
+                    RecoveryState, RecoveryAttempt,
+                    LoginHistory, SystemSetting, DatabaseBackupLog, AuditLog,
+                    Meeting, PolicyAcknowledgement, BirthdayEmailLog,
+                ):
                     try:
                         rec_model.__table__.create(db.engine, checkfirst=True)
                     except Exception as rec_err:
                         flask_app.logger.warning("Error creating %s table: %s", rec_model.__tablename__, rec_err)
+
+                if "company_policies" in existing_tables:
+                    try:
+                        cp_cols = {c["name"] for c in inspector.get_columns("company_policies")}
+                        for col_name, col_ddl in [
+                            ("target_audience", "VARCHAR(40) NOT NULL DEFAULT 'all'"),
+                            ("target_roles", "TEXT"),
+                            ("target_department_ids", "TEXT"),
+                            ("target_employee_ids", "TEXT"),
+                            ("mandatory_ack", "BOOLEAN NOT NULL DEFAULT 1"),
+                        ]:
+                            if col_name not in cp_cols:
+                                db.session.execute(db.text(f"ALTER TABLE company_policies ADD COLUMN {col_name} {col_ddl}"))
+                        db.session.commit()
+                    except Exception:
+                        db.session.rollback()
+
+                if "audit_logs" in existing_tables:
+                    try:
+                        al_cols = {c["name"] for c in inspector.get_columns("audit_logs")}
+                        for col_name, col_ddl in [
+                            ("employee_id", "VARCHAR(40)"),
+                            ("old_values", "TEXT"),
+                            ("new_values", "TEXT"),
+                            ("status", "VARCHAR(30) NOT NULL DEFAULT 'Success'"),
+                            ("user_agent", "VARCHAR(255)"),
+                        ]:
+                            if col_name not in al_cols:
+                                db.session.execute(db.text(f"ALTER TABLE audit_logs ADD COLUMN {col_name} {col_ddl}"))
+                        db.session.commit()
+                    except Exception:
+                        db.session.rollback()
 
                 if "employees" in existing_tables:
                     cols = [c["name"] for c in inspector.get_columns("employees")]
@@ -491,6 +531,9 @@ def create_app(config_class=None):
     flask_app.jinja_env.filters["local_date"] = format_local_date
     flask_app.jinja_env.filters["hours_mins"] = format_hours_mins
     flask_app.jinja_env.filters["mins"] = format_mins
+    from app.utils.custom_dropdown import get_dropdown_options, OTHER_SENTINEL
+    flask_app.jinja_env.globals["get_dropdown_options"] = get_dropdown_options
+    flask_app.jinja_env.globals["OTHER_SENTINEL"] = OTHER_SENTINEL
 
     @flask_app.context_processor
     def inject_globals():

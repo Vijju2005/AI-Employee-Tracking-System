@@ -88,6 +88,79 @@ class TestCustomDropdownRoutes:
             "custom_department": "   ",
         }, follow_redirects=True)
         assert resp.status_code == 200
+
+    def test_superadmin_dropdown_options_helper(self, app):
+        from app.utils.custom_dropdown import get_dropdown_options
+        assert "Engineering" in get_dropdown_options("department")
+        assert "Data Engineer" in get_dropdown_options("designation")
+        assert "Full-Time" in get_dropdown_options("employment_type")
+        assert "India" in get_dropdown_options("country")
+        assert "Information Technology" in get_dropdown_options("industry")
+
+    def test_offer_letter_dropdown_and_other_fields(self, app, db):
+        client = app.test_client()
+        self._login_admin(client, app, db)
+
+        with app.app_context():
+            emp = Employee.query.first()
+            emp_id = emp.id
+
+        resp = client.post("/offer-letters/create", data={
+            "employee_id": str(emp_id),
+            "title": "Offer of Employment",
+            "position": "__other__",
+            "custom_position": "Principal AI Architect",
+            "department_name": "__other__",
+            "custom_department_name": "AI Research",
+            "work_location": "__other__",
+            "custom_work_location": "Remote - Global",
+            "work_schedule": "__other__",
+            "custom_work_schedule": "Flexible 4-Day Week",
+            "employment_type": "Full-Time",
+            "payment_frequency": "Monthly",
+            "offer_date": date.today().isoformat(),
+        }, follow_redirects=True)
+        assert resp.status_code == 200
+        assert b"Principal AI Architect" in resp.data
+        assert b"AI Research" in resp.data
+
+    def test_superadmin_company_other_industry_and_country(self, app, db):
+        client = app.test_client()
+        with app.app_context():
+            sa_user = User.query.filter_by(role=UserRole.SUPERADMIN).first()
+            if not sa_user:
+                sa_user = User(
+                    username="sa_dropdown_test",
+                    email="sa_dropdown@hrms360.com",
+                    password_hash=generate_password_hash("Pass@123"),
+                    role=UserRole.SUPERADMIN,
+                    is_active=True,
+                    is_verified=True,
+                )
+                db.session.add(sa_user)
+                db.session.commit()
+            sa_id = sa_user.id
+
+        with client.session_transaction() as sess:
+            sess["_user_id"] = str(sa_id)
+            sess["_fresh"] = True
+
+        resp = client.post("/superadmin/companies/create", data={
+            "name": "Dropdown Test Corp",
+            "code": "DRPTST01",
+            "email": "corp@dropdowntest.com",
+            "industry": "__other__",
+            "custom_industry": "Quantum Computing",
+            "country": "__other__",
+            "custom_country": "Japan",
+        }, follow_redirects=True)
+        assert resp.status_code == 200
+        with app.app_context():
+            from app.models import Company
+            comp = Company.query.filter_by(code="DRPTST01").first()
+            assert comp is not None
+            assert comp.industry == "Quantum Computing"
+            assert comp.country == "Japan"
         assert b"Please enter a custom value" in resp.data
 
         # 2. Valid custom department, designation, and work schedule
@@ -105,6 +178,79 @@ class TestCustomDropdownRoutes:
             "custom_work_schedule": "Flexible 11-7",
         }, follow_redirects=True)
         assert resp.status_code == 200
+
+    def test_superadmin_dropdown_options_helper(self, app):
+        from app.utils.custom_dropdown import get_dropdown_options
+        assert "Engineering" in get_dropdown_options("department")
+        assert "Data Engineer" in get_dropdown_options("designation")
+        assert "Full-Time" in get_dropdown_options("employment_type")
+        assert "India" in get_dropdown_options("country")
+        assert "Information Technology" in get_dropdown_options("industry")
+
+    def test_offer_letter_dropdown_and_other_fields(self, app, db):
+        client = app.test_client()
+        self._login_admin(client, app, db)
+
+        with app.app_context():
+            emp = Employee.query.first()
+            emp_id = emp.id
+
+        resp = client.post("/offer-letters/create", data={
+            "employee_id": str(emp_id),
+            "title": "Offer of Employment",
+            "position": "__other__",
+            "custom_position": "Principal AI Architect",
+            "department_name": "__other__",
+            "custom_department_name": "AI Research",
+            "work_location": "__other__",
+            "custom_work_location": "Remote - Global",
+            "work_schedule": "__other__",
+            "custom_work_schedule": "Flexible 4-Day Week",
+            "employment_type": "Full-Time",
+            "payment_frequency": "Monthly",
+            "offer_date": date.today().isoformat(),
+        }, follow_redirects=True)
+        assert resp.status_code == 200
+        assert b"Principal AI Architect" in resp.data
+        assert b"AI Research" in resp.data
+
+    def test_superadmin_company_other_industry_and_country(self, app, db):
+        client = app.test_client()
+        with app.app_context():
+            sa_user = User.query.filter_by(role=UserRole.SUPERADMIN).first()
+            if not sa_user:
+                sa_user = User(
+                    username="sa_dropdown_test",
+                    email="sa_dropdown@hrms360.com",
+                    password_hash=generate_password_hash("Pass@123"),
+                    role=UserRole.SUPERADMIN,
+                    is_active=True,
+                    is_verified=True,
+                )
+                db.session.add(sa_user)
+                db.session.commit()
+            sa_id = sa_user.id
+
+        with client.session_transaction() as sess:
+            sess["_user_id"] = str(sa_id)
+            sess["_fresh"] = True
+
+        resp = client.post("/superadmin/companies/create", data={
+            "name": "Dropdown Test Corp",
+            "code": "DRPTST01",
+            "email": "corp@dropdowntest.com",
+            "industry": "__other__",
+            "custom_industry": "Quantum Computing",
+            "country": "__other__",
+            "custom_country": "Japan",
+        }, follow_redirects=True)
+        assert resp.status_code == 200
+        with app.app_context():
+            from app.models import Company
+            comp = Company.query.filter_by(code="DRPTST01").first()
+            assert comp is not None
+            assert comp.industry == "Quantum Computing"
+            assert comp.country == "Japan"
 
         with app.app_context():
             emp = Employee.query.filter_by(employee_id="EMP_OTH_02").first()
@@ -158,3 +304,76 @@ class TestCustomDropdownRoutes:
             "offer_date": date.today().isoformat(),
         }, follow_redirects=True)
         assert resp.status_code == 200
+
+    def test_superadmin_dropdown_options_helper(self, app):
+        from app.utils.custom_dropdown import get_dropdown_options
+        assert "Engineering" in get_dropdown_options("department")
+        assert "Data Engineer" in get_dropdown_options("designation")
+        assert "Full-Time" in get_dropdown_options("employment_type")
+        assert "India" in get_dropdown_options("country")
+        assert "Information Technology" in get_dropdown_options("industry")
+
+    def test_offer_letter_dropdown_and_other_fields(self, app, db):
+        client = app.test_client()
+        self._login_admin(client, app, db)
+
+        with app.app_context():
+            emp = Employee.query.first()
+            emp_id = emp.id
+
+        resp = client.post("/offer-letters/create", data={
+            "employee_id": str(emp_id),
+            "title": "Offer of Employment",
+            "position": "__other__",
+            "custom_position": "Principal AI Architect",
+            "department_name": "__other__",
+            "custom_department_name": "AI Research",
+            "work_location": "__other__",
+            "custom_work_location": "Remote - Global",
+            "work_schedule": "__other__",
+            "custom_work_schedule": "Flexible 4-Day Week",
+            "employment_type": "Full-Time",
+            "payment_frequency": "Monthly",
+            "offer_date": date.today().isoformat(),
+        }, follow_redirects=True)
+        assert resp.status_code == 200
+        assert b"Principal AI Architect" in resp.data
+        assert b"AI Research" in resp.data
+
+    def test_superadmin_company_other_industry_and_country(self, app, db):
+        client = app.test_client()
+        with app.app_context():
+            sa_user = User.query.filter_by(role=UserRole.SUPERADMIN).first()
+            if not sa_user:
+                sa_user = User(
+                    username="sa_dropdown_test",
+                    email="sa_dropdown@hrms360.com",
+                    password_hash=generate_password_hash("Pass@123"),
+                    role=UserRole.SUPERADMIN,
+                    is_active=True,
+                    is_verified=True,
+                )
+                db.session.add(sa_user)
+                db.session.commit()
+            sa_id = sa_user.id
+
+        with client.session_transaction() as sess:
+            sess["_user_id"] = str(sa_id)
+            sess["_fresh"] = True
+
+        resp = client.post("/superadmin/companies/create", data={
+            "name": "Dropdown Test Corp",
+            "code": "DRPTST01",
+            "email": "corp@dropdowntest.com",
+            "industry": "__other__",
+            "custom_industry": "Quantum Computing",
+            "country": "__other__",
+            "custom_country": "Japan",
+        }, follow_redirects=True)
+        assert resp.status_code == 200
+        with app.app_context():
+            from app.models import Company
+            comp = Company.query.filter_by(code="DRPTST01").first()
+            assert comp is not None
+            assert comp.industry == "Quantum Computing"
+            assert comp.country == "Japan"

@@ -513,6 +513,8 @@ def edit_employee(emp_id):
                         employee.user.role = new_role
 
             db.session.commit()
+            from app.utils.audit_service import log_audit
+            log_audit("Update", "Employee Onboarding", f"Updated employee onboarding details for {employee.employee_id}", affected_record_id=employee.employee_id)
             flash(f"Employee '{full_name}' updated successfully.", "success")
             return redirect(url_for("employees.list_employees"))
 
@@ -616,6 +618,16 @@ def update_profile():
             current_user.avatar_url = web_path
 
     db.session.commit()
+    from app.utils.audit_service import log_audit
+    emp_obj = getattr(current_user, "employee", None)
+    emp_code = emp_obj.employee_id if emp_obj else current_user.username
+    action_name = "Photo Upload" if (file and file.filename) else "Profile Update"
+    log_audit(
+        action_name,
+        "Employee Profile",
+        f"Updated profile{' and avatar photo' if (file and file.filename) else ''} for {emp_code}",
+        affected_record_id=emp_code,
+    )
     flash("Personal contact profile updated successfully.", "success")
     return redirect(url_for("employees.profile"))
 

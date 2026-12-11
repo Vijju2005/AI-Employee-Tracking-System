@@ -384,7 +384,7 @@ class TestEnterpriseUpgradeSuite:
                 "expense_name": "Client Site Taxi",
                 "expense_type_id": et_id,
                 "amount": "1450.00",
-                "expense_date": "2026-05-12",
+                "expense_date": date.today().isoformat(),
                 "merchant": "Uber Business",
                 "description": "Airport pickup for client demo",
                 "receipt": (io.BytesIO(b"\x89PNG\r\n\x1a\nfake"), "taxi_receipt.png"),
@@ -403,7 +403,7 @@ class TestEnterpriseUpgradeSuite:
                 "expense_name": "Unapproved Gadget",
                 "expense_type_id": et_id,
                 "amount": "900.00",
-                "expense_date": "2026-05-13",
+                "expense_date": date.today().isoformat(),
             },
             follow_redirects=True,
         )

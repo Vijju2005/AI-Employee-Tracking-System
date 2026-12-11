@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Meetings | HRMS360{% endblock %}
+{% block page_title %}Meetings Management{% endblock %}
+
+{% block content %}
+{% if current_user.is_hr_or_admin %}
+<div class="card" style="margin-bottom:1.25rem;">
+  <div class="card-header"><h3 style="margin:0;">Schedule New Meeting</h3></div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('engagement.meetings') }}" class="grid-2" style="gap:1rem;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div class="form-group">
+        <label class="form-label">Meeting Title *</label>
+        <input type="text" name="title" class="form-control" required placeholder="e.g., Q1 All-Hands Sync"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Meeting Date *</label>
+        <input type="date" name="meeting_date" class="form-control" required/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Start Time *</label>
+        <input type="time" name="start_time" class="form-control" required/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">End Time</label>
+        <input type="time" name="end_time" class="form-control"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Location</label>
+        <input type="text" name="location" class="form-control" placeholder="e.g., Conference Room A / Online"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Online Meeting Link</label>
+        <input type="url" name="meeting_link" class="form-control" placeholder="https://meet.google.com/..."/>
+      </div>
+      <div class="form-group" style="grid-column:1 / -1;">
+        <label class="form-label">Participants</label>
+        <input type="text" name="participants" class="form-control" placeholder="e.g., All Engineering, HR Team"/>
+      </div>
+      <div class="form-group" style="grid-column:1 / -1;">
+        <label class="form-label">Description</label>
+        <textarea name="description" class="form-control" rows="2" placeholder="Agenda and notes..."></textarea>
+      </div>
+      <div>
+        <button type="submit" class="btn btn-primary btn-sm">Schedule Meeting</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+    <h3 style="margin:0;">Meetings</h3>
+    <div style="display:flex;gap:0.5rem;">
+      <a href="{{ url_for('engagement.meetings') }}" class="btn btn-sm {% if not status_filter %}btn-primary{% else %}btn-outline{% endif %}">All</a>
+      <a href="{{ url_for('engagement.meetings', status='Scheduled') }}" class="btn btn-sm {% if status_filter == 'Scheduled' %}btn-primary{% else %}btn-outline{% endif %}">Scheduled</a>
+      <a href="{{ url_for('engagement.meetings', status='Completed') }}" class="btn btn-sm {% if status_filter == 'Completed' %}btn-primary{% else %}btn-outline{% endif %}">Completed</a>
+      <a href="{{ url_for('engagement.meetings', status='Cancelled') }}" class="btn btn-sm {% if status_filter == 'Cancelled' %}btn-primary{% else %}btn-outline{% endif %}">Cancelled</a>
+    </div>
+  </div>
+  <div class="card-body table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Date &amp; Time</th>
+          <th>Location / Link</th>
+          <th>Organizer</th>
+          <th>Status</th>
+          {% if current_user.is_hr_or_admin %}<th>Actions</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in meetings %}
+        <tr>
+          <td><strong>{{ m.title }}</strong>{% if m.description %}<br/><small style="color:var(--text-muted);">{{ m.description }}</small>{% endif %}</td>
+          <td>{{ m.meeting_date.strftime('%Y-%m-%d') }}<br/><small>{{ m.start_time }}{% if m.end_time %} – {{ m.end_time }}{% endif %}</small></td>
+          <td>{{ m.location or '—' }}{% if m.meeting_link %}<br/><a href="{{ m.meeting_link }}" target="_blank" rel="noopener">Join Link</a>{% endif %}</td>
+          <td>{{ m.organizer_name or 'HR' }}</td>
+          <td>
+            {% if m.status == 'Scheduled' %}<span class="badge badge-primary">Scheduled</span>
+            {% elif m.status == 'Completed' %}<span class="badge badge-success">Completed</span>
+            {% else %}<span class="badge badge-danger">Cancelled</span>{% endif %}
+          </td>
+          {% if current_user.is_hr_or_admin %}
+          <td>
+            <form method="POST" action="{{ url_for('engagement.update_meeting_status', meeting_id=m.id) }}" style="display:inline-flex;gap:0.25rem;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+              <select name="status" class="form-control" style="padding:0.2rem 0.4rem;font-size:0.8rem;">
+                {% for st in ['Scheduled', 'Completed', 'Cancelled'] %}
+                <option value="{{ st }}" {% if m.status == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-outline btn-sm">Update</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No meetings found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

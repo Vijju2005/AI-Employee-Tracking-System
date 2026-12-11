@@ -46,9 +46,22 @@
             <input type="text" name="code" class="form-control" required placeholder="ACMETECH" style="text-transform:uppercase;" value="{{ company.code if company else '' }}"/>
             <small style="color:var(--text-muted);font-size:0.75rem;">Used as tenant namespace identifier</small>
           </div>
+          {% set ind_opts = get_dropdown_options('industry') %}
+          {% set cur_ind = company.industry if company and company.industry else '' %}
+          {% set ind_is_other = cur_ind and (cur_ind not in ind_opts) %}
           <div>
             <label class="form-label">Industry / Sector</label>
-            <input type="text" name="industry" class="form-control" placeholder="e.g. Information Technology &amp; Services" value="{{ company.industry if company and company.industry else '' }}"/>
+            <select name="industry" class="form-control" data-other-target="otherCompanyIndustryGroup">
+              <option value="">-- Select Industry --</option>
+              {% for opt in ind_opts %}
+              <option value="{{ opt }}" {% if cur_ind == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+              <option value="__other__" {% if ind_is_other %}selected{% endif %}>Other</option>
+            </select>
+            <div id="otherCompanyIndustryGroup" class="other-input-group">
+              <label class="form-label" style="font-size:0.8rem;">Enter Custom Industry <span class="req">*</span></label>
+              <input type="text" name="custom_industry" class="form-control" value="{{ cur_ind if ind_is_other else '' }}" placeholder="Enter Custom Industry" maxlength="120"/>
+            </div>
           </div>
         </div>
 
@@ -118,9 +131,21 @@
         </div>
 
         <div class="form-row" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:1rem;">
+          {% set ctry_opts = get_dropdown_options('country') %}
+          {% set cur_ctry = company.country if company and company.country else 'India' %}
+          {% set ctry_is_other = cur_ctry and (cur_ctry not in ctry_opts) %}
           <div>
             <label class="form-label">Country</label>
-            <input type="text" name="country" class="form-control" value="{{ company.country if company and company.country else 'India' }}"/>
+            <select name="country" class="form-control" data-other-target="otherCompanyCountryGroup">
+              {% for opt in ctry_opts %}
+              <option value="{{ opt }}" {% if cur_ctry == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+              <option value="__other__" {% if ctry_is_other %}selected{% endif %}>Other</option>
+            </select>
+            <div id="otherCompanyCountryGroup" class="other-input-group">
+              <label class="form-label" style="font-size:0.8rem;">Enter Custom Country <span class="req">*</span></label>
+              <input type="text" name="custom_country" class="form-control" value="{{ cur_ctry if ctry_is_other else '' }}" placeholder="Enter Custom Country" maxlength="80"/>
+            </div>
           </div>
           <div>
             <label class="form-label">State / Province</label>

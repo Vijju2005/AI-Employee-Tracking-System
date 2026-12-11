@@ -353,7 +353,16 @@
       <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:1rem;">
         <div>
           <label class="form-label">Country</label>
-          <input type="text" name="country" class="form-control" value="India"/>
+          <select name="country" class="form-control" data-other-target="otherLocationCountryGroup">
+            {% for opt in get_dropdown_options('country') %}
+            <option value="{{ opt }}" {% if opt == 'India' %}selected{% endif %}>{{ opt }}</option>
+            {% endfor %}
+            <option value="__other__">Other</option>
+          </select>
+          <div id="otherLocationCountryGroup" class="other-input-group">
+            <label class="form-label" style="font-size:0.8rem;">Enter Custom Country <span class="req">*</span></label>
+            <input type="text" name="custom_country" class="form-control" placeholder="Enter Custom Country" maxlength="80"/>
+          </div>
         </div>
         <div>
           <label class="form-label">PIN Code</label>

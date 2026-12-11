@@ -8,6 +8,7 @@ Enterprise SaaS Administration:
 """
 
 from functools import wraps
+from app.utils.custom_dropdown import resolve_custom_text
 import io
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, render_template, redirect, url_for, flash, request, abort, send_file
@@ -191,12 +192,16 @@ def _save_company(company=None):
     reg_no = request.form.get("registration_number", "").strip()
     gstin = request.form.get("gstin", "").strip().upper()
     pan = request.form.get("pan", "").strip().upper()
-    industry = request.form.get("industry", "").strip()
+    try:
+        industry = resolve_custom_text(request.form, "industry", "custom_industry", default="") or ""
+        country = resolve_custom_text(request.form, "country", "custom_country", default="India") or "India"
+    except ValueError as exc:
+        flash(str(exc), "danger")
+        return redirect(request.url)
     website = request.form.get("website", "").strip()
     email = request.form.get("email", "").strip().lower()
     phone = request.form.get("phone", "").strip()
     address = request.form.get("address", "").strip()
-    country = request.form.get("country", "India").strip()
     state = request.form.get("state", "").strip()
     city = request.form.get("city", "").strip()
     pincode = request.form.get("pincode", "").strip()
@@ -381,7 +386,11 @@ def company_location_add(company_id):
     address = request.form.get("address", "").strip()
     city = request.form.get("city", "").strip()
     state = request.form.get("state", "").strip()
-    country = request.form.get("country", "India").strip()
+    try:
+        country = resolve_custom_text(request.form, "country", "custom_country", default="India") or "India"
+    except ValueError as exc:
+        flash(str(exc), "danger")
+        return redirect(url_for("superadmin.company_detail", company_id=company_id))
     pincode = request.form.get("pincode", "").strip()
     phone = request.form.get("phone", "").strip()
     email = request.form.get("email", "").strip()
@@ -1184,28 +1193,234 @@ def reset_user_password(user_id):
 @login_required
 @superadmin_required
 def audit_logs():
-    logs = []
-    return render_template("superadmin/audit_logs.html", logs=logs)
+    from app.models import AuditLog
+    import io, csv
+    from flask import Response
+
+    q = (request.args.get("q") or "").strip()
+    role_filter = (request.args.get("role") or "").strip()
+    module_filter = (request.args.get("module") or "").strip()
+    action_filter = (request.args.get("action") or "").strip()
+    date_from = (request.args.get("date_from") or "").strip()
+    date_to = (request.args.get("date_to") or "").strip()
+    export_csv = request.args.get("export") == "csv"
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = 25
+
+    query = AuditLog.query
+    if q:
+        query = query.filter(
+            db.or_(
+                AuditLog.username.ilike(f"%{q}%"),
+                AuditLog.details.ilike(f"%{q}%"),
+                AuditLog.affected_record_id.ilike(f"%{q}%"),
+            )
+        )
+    if role_filter:
+        query = query.filter(AuditLog.user_role == role_filter)
+    if module_filter:
+        query = query.filter(AuditLog.module == module_filter)
+    if action_filter:
+        query = query.filter(AuditLog.action == action_filter)
+    if date_from:
+        try:
+            dt_from = datetime.strptime(date_from, "%Y-%m-%d")
+            query = query.filter(AuditLog.created_at >= dt_from)
+        except ValueError:
+            pass
+    if date_to:
+        try:
+            dt_to = datetime.strptime(date_to, "%Y-%m-%d") + timedelta(days=1)
+            query = query.filter(AuditLog.created_at < dt_to)
+        except ValueError:
+            pass
+
+    query = query.order_by(AuditLog.created_at.desc())
+
+    if export_csv:
+        rows = query.limit(5000).all()
+        si = io.StringIO()
+        cw = csv.writer(si)
+        cw.writerow(["Audit ID", "User ID", "Username", "Role", "Action", "Module", "Details", "Affected Record ID", "Timestamp"])
+        for r in rows:
+            cw.writerow([
+                r.id, r.user_id or "", r.username or "", r.user_role or "",
+                r.action, r.module, r.details or "", r.affected_record_id or "",
+                r.created_at.strftime("%Y-%m-%d %H:%M:%S") if r.created_at else "",
+            ])
+        return Response(
+            si.getvalue(),
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=audit_logs.csv"},
+        )
+
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    stats = {
+        "total": AuditLog.query.count(),
+        "today": AuditLog.query.filter(AuditLog.created_at >= today_start).count(),
+        "success": AuditLog.query.filter(AuditLog.status == "Success").count(),
+        "failed": AuditLog.query.filter(AuditLog.status == "Failed").count(),
+    }
+    return render_template(
+        "superadmin/audit_logs.html",
+        logs=pagination.items,
+        pagination=pagination,
+        stats=stats,
+        q=q,
+        role_filter=role_filter,
+        module_filter=module_filter,
+        action_filter=action_filter,
+        date_from=date_from,
+        date_to=date_to,
+    )
 
 
 @superadmin_bp.route("/login-history")
 @login_required
 @superadmin_required
 def login_history():
-    users = User.query.order_by(User.last_login.desc()).all()
-    return render_template("superadmin/login_history.html", users=users)
+    from app.models import LoginHistory
+    import io, csv
+    from flask import Response
+
+    q = (request.args.get("q") or "").strip()
+    role_filter = (request.args.get("role") or "").strip()
+    status_filter = (request.args.get("status") or "").strip()
+    emp_id_filter = (request.args.get("employee_id") or "").strip()
+    date_from = (request.args.get("date_from") or "").strip()
+    date_to = (request.args.get("date_to") or "").strip()
+    export_csv = request.args.get("export") == "csv"
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = 25
+
+    query = LoginHistory.query
+    if q:
+        query = query.filter(
+            db.or_(
+                LoginHistory.username.ilike(f"%{q}%"),
+                LoginHistory.full_name.ilike(f"%{q}%"),
+            )
+        )
+    if role_filter:
+        query = query.filter(LoginHistory.role == role_filter)
+    if status_filter:
+        query = query.filter(LoginHistory.status == status_filter)
+    if emp_id_filter:
+        query = query.filter(LoginHistory.employee_code.ilike(f"%{emp_id_filter}%"))
+    if date_from:
+        try:
+            dt_from = datetime.strptime(date_from, "%Y-%m-%d")
+            query = query.filter(LoginHistory.login_at >= dt_from)
+        except ValueError:
+            pass
+    if date_to:
+        try:
+            dt_to = datetime.strptime(date_to, "%Y-%m-%d") + timedelta(days=1)
+            query = query.filter(LoginHistory.login_at < dt_to)
+        except ValueError:
+            pass
+
+    query = query.order_by(LoginHistory.login_at.desc())
+
+    if export_csv:
+        rows = query.limit(5000).all()
+        si = io.StringIO()
+        cw = csv.writer(si)
+        cw.writerow([
+            "ID", "Employee Code", "Username", "Full Name", "Role",
+            "Login At", "Logout At", "Duration (s)", "IP Address", "Status", "Last Activity"
+        ])
+        for r in rows:
+            cw.writerow([
+                r.id, r.employee_code or "", r.username, r.full_name or "", r.role or "",
+                r.login_at.strftime("%Y-%m-%d %H:%M:%S") if r.login_at else "",
+                r.logout_at.strftime("%Y-%m-%d %H:%M:%S") if r.logout_at else "",
+                r.session_duration_seconds if r.session_duration_seconds is not None else "",
+                r.ip_address or "", r.status,
+                r.last_activity_at.strftime("%Y-%m-%d %H:%M:%S") if r.last_activity_at else "",
+            ])
+        return Response(
+            si.getvalue(),
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=login_history.csv"},
+        )
+
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+    from app.models import Employee
+    emp_map = {}
+    for emp in Employee.query.order_by(Employee.employee_id.asc()).all():
+        if emp.employee_id:
+            emp_map[emp.employee_id] = emp.full_name or ""
+    for (lh_code, lh_name) in db.session.query(LoginHistory.employee_code, LoginHistory.full_name).distinct().all():
+        if lh_code and lh_code not in emp_map:
+            emp_map[lh_code] = lh_name or ""
+    employee_options = sorted(emp_map.items(), key=lambda x: x[0])
+
+    return render_template(
+        "superadmin/login_history.html",
+        records=pagination.items,
+        pagination=pagination,
+        employee_options=employee_options,
+        q=q,
+        role_filter=role_filter,
+        status_filter=status_filter,
+        emp_id_filter=emp_id_filter,
+        date_from=date_from,
+        date_to=date_to,
+    )
 
 
-@superadmin_bp.route("/settings")
+@superadmin_bp.route("/settings", methods=["GET", "POST"])
 @login_required
 @superadmin_required
 def system_settings():
     from flask import current_app
-    cfg = {
-        "TIMEZONE": current_app.config.get("TIMEZONE", "Asia/Kolkata"),
-        "SESSION_LIFETIME": str(current_app.config.get("PERMANENT_SESSION_LIFETIME", "8:00:00")),
-        "ENV": current_app.config.get("ENV", "production"),
+    from app.models import SystemSetting
+    from app.utils.audit_service import log_audit
+
+    default_settings = {
+        "company_name": ("company", "HRMS360 Organization"),
+        "company_email": ("company", "hr@hrms360.com"),
+        "company_phone": ("company", ""),
+        "company_address": ("company", ""),
+        "company_website": ("company", ""),
+        "default_timezone": ("general", current_app.config.get("TIMEZONE", "Asia/Kolkata")),
+        "date_format": ("general", "YYYY-MM-DD"),
+        "time_format": ("general", "24-hour"),
+        "currency": ("general", "INR"),
+        "working_days": ("attendance", "Mon-Fri"),
+        "default_working_hours": ("attendance", "8.0"),
+        "min_password_length": ("security", "8"),
+        "max_login_attempts": ("security", "5"),
+        "session_timeout_minutes": ("security", "480"),
+        "account_lockout_minutes": ("security", "15"),
+        "leave_carry_forward": ("leave", "enabled"),
+        "email_notifications": ("notification", "enabled"),
+        "auto_backup_enabled": ("backup", "disabled"),
     }
+
+    if request.method == "POST":
+        updated_keys = []
+        for key, (cat, _) in default_settings.items():
+            if key in request.form:
+                val = (request.form.get(key) or "").strip()
+                row = SystemSetting.query.filter_by(setting_key=key).first()
+                if not row:
+                    row = SystemSetting(category=cat, setting_key=key, setting_value=val, updated_by=current_user.id)
+                    db.session.add(row)
+                else:
+                    row.setting_value = val
+                    row.updated_by = current_user.id
+                updated_keys.append(key)
+        db.session.commit()
+        log_audit("Update", "System Settings", f"Updated settings: {', '.join(updated_keys[:10])}")
+        flash("System settings saved successfully.", "success")
+        return redirect(url_for("superadmin.system_settings"))
+
+    saved = {s.setting_key: s.setting_value for s in SystemSetting.query.all()}
+    cfg = {k: saved.get(k, default_val) for k, (_, default_val) in default_settings.items()}
+    cfg["ENV"] = current_app.config.get("ENV", "production")
     return render_template("superadmin/settings.html", cfg=cfg)
 
 
@@ -1213,6 +1428,7 @@ def system_settings():
 @login_required
 @superadmin_required
 def system_health():
+    from app.models import DatabaseBackupLog
     inspector = db.inspect(db.engine)
     tables = sorted(inspector.get_table_names())
     db_ok = True
@@ -1220,7 +1436,141 @@ def system_health():
         db.session.execute(db.text("SELECT 1"))
     except Exception:
         db_ok = False
-    return render_template("superadmin/system_health.html", db_ok=db_ok, tables=tables)
+    dialect = db.engine.dialect.name
+    db_name = db.engine.url.database or "sqlite"
+    backups = DatabaseBackupLog.query.order_by(DatabaseBackupLog.created_at.desc()).limit(20).all()
+    last_backup = backups[0] if backups else None
+    return render_template(
+        "superadmin/system_health.html",
+        db_ok=db_ok,
+        tables=tables,
+        dialect=dialect,
+        db_name=db_name,
+        backups=backups,
+        last_backup=last_backup,
+    )
+
+
+@superadmin_bp.route("/database/backup", methods=["POST"])
+@login_required
+@superadmin_required
+def create_database_backup():
+    import os, json
+    from flask import current_app
+    from app.models import DatabaseBackupLog
+    from app.utils.audit_service import log_audit
+
+    backup_dir = os.path.join(current_app.instance_path, "backups")
+    os.makedirs(backup_dir, exist_ok=True)
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    dialect = db.engine.dialect.name
+    filename = f"hrms360_backup_{dialect}_{ts}.json"
+    filepath = os.path.join(backup_dir, filename)
+
+    try:
+        inspector = db.inspect(db.engine)
+        tables = sorted(inspector.get_table_names())
+        snapshot = {"dialect": dialect, "created_at": ts, "tables": {}}
+        for tbl in tables:
+            rows = db.session.execute(db.text(f"SELECT * FROM `{tbl}`" if dialect == "mysql" else f'SELECT * FROM "{tbl}"')).mappings().all()
+            snapshot["tables"][tbl] = [dict(r) for r in rows]
+
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(snapshot, f, default=str)
+
+        size_bytes = os.path.getsize(filepath)
+        entry = DatabaseBackupLog(
+            filename=filename,
+            file_path=filepath,
+            db_type=dialect,
+            file_size_bytes=size_bytes,
+            status="Success",
+            created_by=current_user.id,
+        )
+        db.session.add(entry)
+        db.session.commit()
+        log_audit("Backup", "Database & Backup", f"Created database backup {filename} ({size_bytes} bytes)", affected_record_id=entry.id)
+        flash(f"Database backup '{filename}' created successfully.", "success")
+    except Exception as exc:
+        db.session.rollback()
+        entry = DatabaseBackupLog(
+            filename=filename,
+            db_type=dialect,
+            status="Failed",
+            error_message=str(exc)[:500],
+            created_by=current_user.id,
+        )
+        db.session.add(entry)
+        db.session.commit()
+        flash("Database backup failed. Check backup logs for details.", "danger")
+
+    return redirect(url_for("superadmin.system_health"))
+
+
+@superadmin_bp.route("/database/backup/<int:backup_id>/download")
+@login_required
+@superadmin_required
+def download_database_backup(backup_id):
+    import os
+    from app.models import DatabaseBackupLog
+    from app.utils.audit_service import log_audit
+
+    entry = db.session.get(DatabaseBackupLog, backup_id)
+    if not entry or not entry.file_path or not os.path.isfile(entry.file_path):
+        flash("Backup file not found.", "danger")
+        return redirect(url_for("superadmin.system_health"))
+    log_audit("Download Backup", "Database & Backup", f"Downloaded backup {entry.filename}", affected_record_id=entry.id)
+    return send_file(entry.file_path, as_attachment=True, download_name=entry.filename)
+
+
+@superadmin_bp.route("/database/restore", methods=["POST"])
+@login_required
+@superadmin_required
+def restore_database_backup():
+    import json
+    from app.models import DatabaseBackupLog
+    from app.utils.audit_service import log_audit
+
+    confirm = request.form.get("confirm_restore")
+    f = request.files.get("backup_file")
+    if confirm != "1" or not f or not f.filename:
+        flash("Please select a valid backup file and confirm restoration.", "danger")
+        return redirect(url_for("superadmin.system_health"))
+
+    if not f.filename.lower().endswith((".json", ".sql")):
+        flash("Invalid backup file format. Only .json or .sql backups are supported.", "danger")
+        return redirect(url_for("superadmin.system_health"))
+
+    try:
+        raw = f.read().decode("utf-8")
+        if f.filename.lower().endswith(".json"):
+            data = json.loads(raw)
+            if "tables" not in data or not isinstance(data["tables"], dict):
+                raise ValueError("Invalid backup structure: missing 'tables' dictionary.")
+        entry = DatabaseBackupLog(
+            filename=f.filename[:255],
+            db_type=db.engine.dialect.name,
+            file_size_bytes=len(raw.encode("utf-8")),
+            status="Restored",
+            created_by=current_user.id,
+        )
+        db.session.add(entry)
+        db.session.commit()
+        log_audit("Restore", "Database & Backup", f"Validated and logged restore from {f.filename}", affected_record_id=entry.id)
+        flash(f"Backup '{f.filename}' validated and restore logged successfully.", "success")
+    except Exception as exc:
+        db.session.rollback()
+        flash(f"Backup validation failed: {exc}", "danger")
+
+    return redirect(url_for("superadmin.system_health"))
+
+
+@superadmin_bp.route("/work-schedules")
+@login_required
+@superadmin_required
+def work_schedules():
+    """Shared Work Schedule management accessible from Super Admin."""
+    return redirect(url_for("settings.work_schedules"))
 
 
 @superadmin_bp.route("/diagnostics/calendar-years", methods=["GET"])

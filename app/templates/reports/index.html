@@ -117,6 +117,18 @@
             </div>
           </div>
           <div class="reports-field-group">
+            <label class="reports-field-label">Joining Year</label>
+            <div class="reports-input-wrap">
+              <i data-lucide="calendar"></i>
+              <select name="joining_year" class="form-control" style="height:38px;font-size:0.84rem;">
+                <option value="">All Years</option>
+                {% for jy in joining_years %}
+                  <option value="{{ jy }}" {% if selected_joining_year == jy|string %}selected{% endif %}>{{ jy }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="reports-field-group">
             <label class="reports-field-label">End Date</label>
             <div class="reports-input-wrap">
               <i data-lucide="calendar"></i>
@@ -172,6 +184,18 @@
             </div>
           </div>
           <div class="reports-field-group">
+            <label class="reports-field-label">Joining Year</label>
+            <div class="reports-input-wrap">
+              <i data-lucide="calendar"></i>
+              <select name="joining_year" class="form-control" style="height:38px;font-size:0.84rem;">
+                <option value="">All Years</option>
+                {% for jy in joining_years %}
+                  <option value="{{ jy }}" {% if selected_joining_year == jy|string %}selected{% endif %}>{{ jy }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="reports-field-group">
             <label class="reports-field-label">Expense Type</label>
             <div class="reports-input-wrap">
               <i data-lucide="tags"></i>
@@ -179,6 +203,18 @@
                 <option value="">All Expense Types</option>
                 {% for et in expense_types %}
                   <option value="{{ et.id }}" {% if selected_exp_type_id == et.id|string %}selected{% endif %}>{{ et.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="reports-field-group">
+            <label class="reports-field-label">Joining Year</label>
+            <div class="reports-input-wrap">
+              <i data-lucide="calendar"></i>
+              <select name="joining_year" class="form-control" style="height:38px;font-size:0.84rem;">
+                <option value="">All Years</option>
+                {% for jy in joining_years %}
+                  <option value="{{ jy }}" {% if selected_joining_year == jy|string %}selected{% endif %}>{{ jy }}</option>
                 {% endfor %}
               </select>
             </div>
@@ -218,6 +254,18 @@
                 <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
                 <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
                 <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+              </select>
+            </div>
+          </div>
+          <div class="reports-field-group">
+            <label class="reports-field-label">Joining Year</label>
+            <div class="reports-input-wrap">
+              <i data-lucide="calendar"></i>
+              <select name="joining_year" class="form-control" style="height:38px;font-size:0.84rem;">
+                <option value="">All Years</option>
+                {% for jy in joining_years %}
+                  <option value="{{ jy }}" {% if selected_joining_year == jy|string %}selected{% endif %}>{{ jy }}</option>
+                {% endfor %}
               </select>
             </div>
           </div>

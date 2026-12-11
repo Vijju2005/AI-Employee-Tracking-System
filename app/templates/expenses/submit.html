@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% block title %}Submit Expense | HRMS360{% endblock %}
-{% block topbar_title %}Submit New Expense{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumb">
@@ -30,11 +29,13 @@
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">Calendar Year <span class="req">*</span></label>
-          <select name="calendar_year_id" class="form-control searchable-select">
+          <select id="expenseCalendarYearSelect" class="form-control" disabled aria-readonly="true">
             {% for cy in calendar_years %}
-            <option value="{{ cy.id }}" {% if active_cy and cy.id == active_cy.id %}selected{% endif %}>{{ cy.name }}</option>
+            <option value="{{ cy.id }}" data-start="{{ cy.start_date.isoformat() }}" data-end="{{ cy.end_date.isoformat() }}" {% if default_cy and cy.id == default_cy.id %}selected{% endif %}>{{ cy.name }}</option>
             {% endfor %}
           </select>
+          <input type="hidden" name="calendar_year_id" id="expenseCalendarYearHidden" value="{{ default_cy.id if default_cy else '' }}"/>
+          <small style="color:var(--text-muted);font-size:0.75rem;">Automatically determined from the Expense Date.</small>
         </div>
         {% if current_user.is_hr_or_admin and employees %}
         <div class="form-group">
@@ -76,7 +77,7 @@
         </div>
         <div class="form-group">
           <label class="form-label">Expense Date <span class="req">*</span></label>
-          <input type="date" name="expense_date" class="form-control" required value="{{ today_str }}"/>
+          <input type="date" name="expense_date" id="expenseDateInput" class="form-control" required value="{{ today_str }}" min="{{ min_date_str }}" max="{{ max_date_str }}"/>
         </div>
       </div>
 
@@ -103,4 +104,33 @@
     </form>
   </div>
 </div>
+{% endblock %}
+{% block topbar_title %}Submit New Expense{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var dateInput = document.getElementById('expenseDateInput');
+  var cySelect = document.getElementById('expenseCalendarYearSelect');
+  var cyHidden = document.getElementById('expenseCalendarYearHidden');
+  if (!dateInput || !cySelect) return;
+
+  function syncCalendarYear() {
+    var d = dateInput.value;
+    if (!d) return;
+    for (var i = 0; i < cySelect.options.length; i++) {
+      var opt = cySelect.options[i];
+      var s = opt.getAttribute('data-start');
+      var e = opt.getAttribute('data-end');
+      if (s && e && d >= s && d <= e) {
+        cySelect.value = opt.value;
+        if (cyHidden) cyHidden.value = opt.value;
+        break;
+      }
+    }
+  }
+  dateInput.addEventListener('change', syncCalendarYear);
+  syncCalendarYear();
+})();
+</script>
 {% endblock %}

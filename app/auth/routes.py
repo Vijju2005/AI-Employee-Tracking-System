@@ -107,13 +107,17 @@ def login():
                     session.permanent = True  # Enforce 8-hour PERMANENT_SESSION_LIFETIME
                     from app.time_utils import get_current_session_cycle_id
                     session["login_cycle_id"] = get_current_session_cycle_id()
+                    from app.utils.audit_service import record_login
                     login_user(user, remember=remember)
+                    record_login(user=user, status="Success")
 
                     next_page = request.args.get("next")
                     if next_page and next_page.startswith("/") and not next_page.startswith("//") and not next_page.startswith("/\\"):
                         return redirect(next_page)
                     return _redirect_by_role(user)
             else:
+                from app.utils.audit_service import record_login
+                record_login(user=None, status="Failed", username_attempted=request.form.get("username", ""))
                 error = "Invalid username/email or password."
 
     return render_template("auth/login.html", error=error, companies=companies)
@@ -158,7 +162,9 @@ def verify_otp():
             from app.time_utils import get_current_session_cycle_id
             session["login_cycle_id"] = get_current_session_cycle_id()
 
+            from app.utils.audit_service import record_login
             login_user(user, remember=remember)
+            record_login(user=user, status="Success")
             flash("Two-step verification successful. Welcome back!", "success")
 
             if next_page and next_page.startswith("/") and not next_page.startswith("//") and not next_page.startswith("/\\"):
@@ -423,6 +429,8 @@ def unlock():
 @auth_bp.route("/logout")
 @login_required
 def logout():
+    from app.utils.audit_service import record_logout
+    record_logout(status="Logged Out")
     session.pop("is_locked", None)
     logout_user()
     flash("You have been logged out successfully.", "info")
@@ -509,15 +517,18 @@ def superadmin_recover():
             return jsonify({"status": "error", "message": "Invalid or missing recovery secret."}), 403
 
         # Ambiguity check for Super Admin accounts
-        sas = User.query.filter(
-            (User.role == UserRole.SUPERADMIN) | (User.is_superadmin == True)
-        ).all()
-        if len(sas) == 0:
-            return jsonify({"status": "error", "message": "No Super Admin account found."}), 404
+        sas = User.query.filter(User.role == UserRole.SUPERADMIN).all()
         if len(sas) > 1:
             return jsonify({"status": "error", "message": "Multiple Super Admin accounts found; cannot safely auto-recover."}), 409
 
-        sa = sas[0]
+        if len(sas) == 1:
+            sa = sas[0]
+        else:
+            # Target only the existing 'superadmin' account; never promote 'admin'
+            sa = User.query.filter(db.func.lower(User.username) == "superadmin").first()
+            if not sa:
+                return jsonify({"status": "error", "message": "No Super Admin account found."}), 404
+            sa.role = UserRole.SUPERADMIN
         payload = request.get_json(silent=True) or request.form or {}
         new_username = (payload.get("new_username") or "").strip()
         new_password = payload.get("new_password") or ""

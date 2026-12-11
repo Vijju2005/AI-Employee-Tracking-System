@@ -1329,6 +1329,11 @@ class CompanyPolicy(db.Model):
     file_path = Column(String(500), nullable=True)
     version = Column(String(30), default="1.0", nullable=False)
     effective_date = Column(db.Date, nullable=True)
+    target_audience = Column(String(40), default="all", nullable=False)  # all, roles, departments, employees
+    target_roles = Column(Text, nullable=True)  # comma-separated roles
+    target_department_ids = Column(Text, nullable=True)  # comma-separated department IDs
+    target_employee_ids = Column(Text, nullable=True)  # comma-separated employee IDs
+    mandatory_ack = Column(Boolean, default=True, nullable=False)
     created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime, default=utcnow, nullable=False)
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
@@ -1641,3 +1646,117 @@ class RecoveryAttempt(db.Model):
     id = Column(Integer, primary_key=True)
     ip_address = Column(String(64), nullable=False, index=True)
     attempted_at = Column(DateTime, default=utcnow, nullable=False, index=True)
+
+
+class LoginHistory(db.Model):
+    __tablename__ = "login_history"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    employee_code = Column(String(40), nullable=True, index=True)
+    username = Column(String(80), nullable=False, index=True)
+    full_name = Column(String(120), nullable=True)
+    role = Column(String(40), nullable=True, index=True)
+    login_at = Column(DateTime, default=utcnow, nullable=False, index=True)
+    logout_at = Column(DateTime, nullable=True)
+    last_activity_at = Column(DateTime, default=utcnow, nullable=True)
+    session_duration_seconds = Column(Integer, nullable=True)
+    ip_address = Column(String(64), nullable=True)
+    user_agent = Column(String(255), nullable=True)
+    status = Column(String(30), nullable=False, default="Success", index=True)  # Success, Failed, Logged Out, Expired, Abandoned
+    session_token = Column(String(64), nullable=True, index=True)
+
+
+class SystemSetting(db.Model):
+    __tablename__ = "system_settings"
+
+    id = Column(Integer, primary_key=True)
+    category = Column(String(60), nullable=False, default="general", index=True)
+    setting_key = Column(String(120), unique=True, nullable=False, index=True)
+    setting_value = Column(Text, nullable=True)
+    is_sensitive = Column(Boolean, default=False, nullable=False)
+    updated_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class DatabaseBackupLog(db.Model):
+    __tablename__ = "database_backup_logs"
+
+    id = Column(Integer, primary_key=True)
+    filename = Column(String(255), nullable=False)
+    file_path = Column(String(500), nullable=True)
+    db_type = Column(String(40), nullable=False, default="mysql")
+    file_size_bytes = Column(Integer, nullable=True)
+    status = Column(String(30), nullable=False, default="Success")  # Success, Failed, Restored
+    error_message = Column(Text, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False, index=True)
+
+
+class AuditLog(db.Model):
+    __tablename__ = "audit_logs"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    employee_id = Column(String(40), nullable=True, index=True)
+    username = Column(String(80), nullable=True, index=True)
+    user_role = Column(String(40), nullable=True, index=True)
+    action = Column(String(80), nullable=False, index=True)
+    module = Column(String(80), nullable=True, default="System", index=True)
+    details = Column(Text, nullable=True)
+    affected_record_id = Column(String(80), nullable=True)
+    old_values = Column(Text, nullable=True)
+    new_values = Column(Text, nullable=True)
+    status = Column(String(30), nullable=False, default="Success", index=True)
+    ip_address = Column(String(64), nullable=True)
+    user_agent = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False, index=True)
+
+
+class Meeting(db.Model):
+    __tablename__ = "meetings"
+
+    id = Column(Integer, primary_key=True)
+    title = Column(String(200), nullable=False)
+    description = Column(Text, nullable=True)
+    meeting_date = Column(db.Date, nullable=False, index=True)
+    start_time = Column(String(20), nullable=False)
+    end_time = Column(String(20), nullable=True)
+    location = Column(String(200), nullable=True)
+    meeting_link = Column(String(500), nullable=True)
+    organizer_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    organizer_name = Column(String(120), nullable=True)
+    participants = Column(Text, nullable=True)  # Comma-separated or descriptive participant list
+    status = Column(String(30), nullable=False, default="Scheduled", index=True)  # Scheduled, Completed, Cancelled
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class PolicyAcknowledgement(db.Model):
+    __tablename__ = "policy_acknowledgements"
+    __table_args__ = (
+        db.UniqueConstraint("employee_id", "policy_id", name="uq_policy_ack_emp_policy"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
+    policy_id = Column(Integer, ForeignKey("company_policies.id", ondelete="CASCADE"), nullable=False, index=True)
+    status = Column(String(30), nullable=False, default="Acknowledged")
+    acknowledged_at = Column(DateTime, default=utcnow, nullable=False)
+
+
+class BirthdayEmailLog(db.Model):
+    __tablename__ = "birthday_email_logs"
+    __table_args__ = (
+        db.UniqueConstraint("employee_id", "birthday_year", name="uq_bday_email_emp_year"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
+    birthday_year = Column(Integer, nullable=False, index=True)
+    theme = Column(String(80), nullable=False, default="Corporate Blue")
+    recipient_email = Column(String(160), nullable=True)
+    status = Column(String(30), nullable=False, default="Sent")  # Sent, Failed
+    error_message = Column(Text, nullable=True)
+    sent_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    sent_at = Column(DateTime, default=utcnow, nullable=False)

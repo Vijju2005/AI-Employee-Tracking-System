@@ -67,8 +67,8 @@ def create():
     if request.method == "POST":
         emp_id = request.form.get("employee_id", type=int)
         title = request.form.get("title", "").strip()
-        position = request.form.get("position", "").strip()
-        dept_name = request.form.get("department_name", "").strip()
+        position = resolve_custom_text(request.form, "position", "custom_position", default="") or ""
+        dept_name = resolve_custom_text(request.form, "department_name", "custom_department_name", default="") or ""
         joining_str = request.form.get("joining_date", "").strip()
         ctc_raw = request.form.get("ctc_amount", "").strip()
 
@@ -138,9 +138,9 @@ def create():
             "position": position,
             "department_name": ol.department_name or "",
             "company_name": request.form.get("company_name", "").strip() or emp.company_name or "HRMS360 Organization",
-            "work_location": request.form.get("work_location", "").strip() or emp.location or "",
+            "work_location": resolve_custom_text(request.form, "work_location", "custom_work_location", default="") or emp.location or "",
             "employment_type": resolve_custom_text(request.form, "employment_type", "custom_employment_type", default="Full-Time"),
-            "work_schedule": request.form.get("work_schedule", "").strip(),
+            "work_schedule": resolve_custom_text(request.form, "work_schedule", "custom_work_schedule", default="") or "",
             "joining_date": joining_str,
             "reporting_manager": request.form.get("reporting_manager", "").strip(),
             "ctc_amount_formatted": f"INR {ctc_val:,.2f} / year" if ctc_val is not None else "",
@@ -280,8 +280,8 @@ def edit(ol_id):
 
     if request.method == "POST":
         ol.title = request.form.get("title", "").strip() or ol.title
-        ol.position = request.form.get("position", "").strip() or ol.position
-        ol.department_name = request.form.get("department_name", "").strip() or ol.department_name
+        ol.position = resolve_custom_text(request.form, "position", "custom_position", default="") or ol.position
+        ol.department_name = resolve_custom_text(request.form, "department_name", "custom_department_name", default="") or ol.department_name
         joining_str = request.form.get("joining_date", "").strip()
         if joining_str:
             try:
@@ -307,9 +307,9 @@ def edit(ol_id):
             "position": ol.position,
             "department_name": ol.department_name or "",
             "company_name": request.form.get("company_name", "").strip() or details.get("company_name", "HRMS360 Organization"),
-            "work_location": request.form.get("work_location", "").strip(),
+            "work_location": resolve_custom_text(request.form, "work_location", "custom_work_location", default="") or "",
             "employment_type": resolve_custom_text(request.form, "employment_type", "custom_employment_type", default="Full-Time"),
-            "work_schedule": request.form.get("work_schedule", "").strip(),
+            "work_schedule": resolve_custom_text(request.form, "work_schedule", "custom_work_schedule", default="") or "",
             "joining_date": joining_str or (ol.joining_date.strftime("%Y-%m-%d") if ol.joining_date else ""),
             "reporting_manager": request.form.get("reporting_manager", "").strip(),
             "ctc_amount_formatted": f"INR {ctc_val:,.2f} / year" if ctc_val is not None else "",

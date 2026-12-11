@@ -1,41 +1,114 @@
 {% extends "base.html" %}
-{% block title %}Audit Logs | Super Admin{% endblock %}
-{% block topbar_title %}Super Admin — Security &amp; Audit Logs{% endblock %}
+{% block title %}System Audit Logs | Super Admin{% endblock %}
+{% block page_title %}Security &amp; Audit Logs{% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <div class="page-header-text">
-    <h1><i data-lucide="file-text" style="color:var(--blue);width:26px;height:26px;"></i> <span>System Audit Logs</span></h1>
-    <p>Administrative actions recorded with acting user, timestamp, and details.</p>
-  </div>
+{% if stats is defined %}
+<div class="grid-4" style="gap:1rem;margin-bottom:1.25rem;">
+  <div class="card"><div class="card-body"><div style="font-size:0.8rem;color:var(--text-muted);">Total Activities</div><div style="font-size:1.35rem;font-weight:700;">{{ stats.total }}</div></div></div>
+  <div class="card"><div class="card-body"><div style="font-size:0.8rem;color:var(--text-muted);">Today's Activities</div><div style="font-size:1.35rem;font-weight:700;color:#2563EB;">{{ stats.today }}</div></div></div>
+  <div class="card"><div class="card-body"><div style="font-size:0.8rem;color:var(--text-muted);">Successful</div><div style="font-size:1.35rem;font-weight:700;color:#16A34A;">{{ stats.success }}</div></div></div>
+  <div class="card"><div class="card-body"><div style="font-size:0.8rem;color:var(--text-muted);">Failed</div><div style="font-size:1.35rem;font-weight:700;color:#DC2626;">{{ stats.failed }}</div></div></div>
 </div>
-
+{% endif %}
 <div class="card">
-  <div class="table-wrapper">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>User ID</th>
-          <th>Action</th>
-          <th>Details</th>
-          <th>Timestamp</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for log in logs %}
-        <tr>
-          <td>{{ log.id }}</td>
-          <td>{{ log.user_id or 'System' }}</td>
-          <td><span class="badge badge-info">{{ log.action }}</span></td>
-          <td>{{ log.details or '—' }}</td>
-          <td>{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') if log.created_at else '—' }}</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text-muted);">No audit log entries recorded yet.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+    <div>
+      <h3 style="margin:0;">System Audit Logs</h3>
+      <p style="margin:0.2rem 0 0;color:var(--text-muted);font-size:0.85rem;">Centralized, read-only trail of genuine administrative and system activities.</p>
+    </div>
+    <a href="{{ url_for('superadmin.audit_logs', q=q, role=role_filter, module=module_filter, action=action_filter, date_from=date_from, date_to=date_to, export='csv') }}" class="btn btn-outline btn-sm">
+      Export CSV
+    </a>
+  </div>
+
+  <div class="card-body">
+    <form method="GET" action="{{ url_for('superadmin.audit_logs') }}" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));gap:0.75rem;margin-bottom:1rem;align-items:end;">
+      <div>
+        <label class="form-label" style="font-size:0.8rem;">Search</label>
+        <input type="text" name="q" class="form-control" value="{{ q }}" placeholder="User, details, record..."/>
+      </div>
+      <div>
+        <label class="form-label" style="font-size:0.8rem;">Role</label>
+        <select name="role" class="form-control">
+          <option value="">All Roles</option>
+          {% for r in ['superadmin', 'admin', 'hr', 'supervisor', 'employee'] %}
+          <option value="{{ r }}" {% if role_filter == r %}selected{% endif %}>{{ r|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label" style="font-size:0.8rem;">Module</label>
+        <input type="text" name="module" class="form-control" value="{{ module_filter }}" placeholder="e.g. System Settings"/>
+      </div>
+      <div>
+        <label class="form-label" style="font-size:0.8rem;">Action</label>
+        <input type="text" name="action" class="form-control" value="{{ action_filter }}" placeholder="e.g. Create, Update"/>
+      </div>
+      <div>
+        <label class="form-label" style="font-size:0.8rem;">From Date</label>
+        <input type="date" name="date_from" class="form-control" value="{{ date_from }}"/>
+      </div>
+      <div>
+        <label class="form-label" style="font-size:0.8rem;">To Date</label>
+        <input type="date" name="date_to" class="form-control" value="{{ date_to }}"/>
+      </div>
+      <div style="display:flex;gap:0.5rem;">
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+        <a href="{{ url_for('superadmin.audit_logs') }}" class="btn btn-outline btn-sm">Reset</a>
+      </div>
+    </form>
+
+    <div class="table-wrapper">
+      <table class="data-table" style="min-width:1000px;">
+        <thead>
+          <tr>
+            <th>Audit ID</th>
+            <th>User ID</th>
+            <th>Username</th>
+            <th>Role</th>
+            <th>Action</th>
+            <th>Module</th>
+            <th>Details</th>
+            <th>Record ID</th>
+            <th>Timestamp</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td>#{{ log.id }}</td>
+            <td>{{ log.user_id or '—' }}</td>
+            <td><strong>{{ log.username or 'system' }}</strong></td>
+            <td><span class="badge badge-info">{{ (log.user_role or 'system')|title }}</span></td>
+            <td><span class="badge badge-primary">{{ log.action }}</span></td>
+            <td>{{ log.module }}</td>
+            <td>{{ log.details or '—' }}</td>
+            <td><code>{{ log.affected_record_id or '—' }}</code></td>
+            <td>{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') if log.created_at else '—' }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="9" style="text-align:center;color:var(--text-muted);padding:2rem;">No audit log entries recorded yet.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if pagination and pagination.pages > 1 %}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem;">
+      <span style="font-size:0.85rem;color:var(--text-muted);">Page {{ pagination.page }} of {{ pagination.pages }} ({{ pagination.total }} records)</span>
+      <div style="display:flex;gap:0.5rem;">
+        {% if pagination.has_prev %}
+        <a href="{{ url_for('superadmin.audit_logs', page=pagination.prev_num, q=q, role=role_filter, module=module_filter, action=action_filter, date_from=date_from, date_to=date_to) }}" class="btn btn-outline btn-sm">Previous</a>
+        {% endif %}
+        {% if pagination.has_next %}
+        <a href="{{ url_for('superadmin.audit_logs', page=pagination.next_num, q=q, role=role_filter, module=module_filter, action=action_filter, date_from=date_from, date_to=date_to) }}" class="btn btn-outline btn-sm">Next</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

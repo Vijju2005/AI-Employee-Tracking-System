@@ -7,6 +7,102 @@ from app.extensions import db
 
 OTHER_SENTINEL = "__other__"
 
+DROPDOWN_OPTIONS = {
+    "department": [
+        "Human Resources",
+        "Information Technology",
+        "Finance",
+        "Marketing",
+        "Sales",
+        "Operations",
+        "Engineering",
+        "Administration",
+    ],
+    "designation": [
+        "Software Developer",
+        "Software Engineer",
+        "Data Analyst",
+        "Data Engineer",
+        "HR Executive",
+        "Project Manager",
+        "Business Analyst",
+        "System Administrator",
+    ],
+    "employment_type": [
+        "Full-Time",
+        "Part-Time",
+        "Contract",
+        "Internship",
+    ],
+    "work_mode": [
+        "Work From Office",
+        "Work From Home",
+        "Hybrid",
+    ],
+    "work_schedule": [
+        "Mon-Fri, 9:30 AM - 6:30 PM",
+        "Mon-Fri, 9:00 AM - 6:00 PM",
+        "Mon-Sat, 9:30 AM - 6:30 PM",
+        "Flexible / Shift-based",
+    ],
+    "work_location": [
+        "Work From Office",
+        "Work From Home",
+        "Hybrid",
+        "Bengaluru",
+        "Hyderabad",
+        "Mumbai",
+        "Delhi NCR",
+        "Pune",
+        "Chennai",
+    ],
+    "industry": [
+        "Information Technology",
+        "Software & SaaS",
+        "Finance & Banking",
+        "Healthcare",
+        "Manufacturing",
+        "Retail & E-Commerce",
+        "Education",
+        "Consulting",
+        "Telecommunications",
+    ],
+    "country": [
+        "India",
+        "United States",
+        "United Kingdom",
+        "Canada",
+        "Australia",
+        "Singapore",
+        "United Arab Emirates",
+        "Germany",
+    ],
+    "subscription_plan": [
+        "Free",
+        "Basic",
+        "Standard",
+        "Professional",
+        "Enterprise",
+    ],
+    "payment_frequency": [
+        "Monthly",
+        "Quarterly",
+        "Half-Yearly",
+        "Yearly",
+    ],
+    "status": [
+        "Active",
+        "Inactive",
+        "Pending",
+        "Suspended",
+    ],
+}
+
+
+def get_dropdown_options(key: str) -> list[str]:
+    """Return predefined dropdown options for a given field key."""
+    return list(DROPDOWN_OPTIONS.get(key, []))
+
 
 def resolve_custom_text(
     form,

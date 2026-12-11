@@ -1,39 +1,138 @@
 {% extends "base.html" %}
 {% block title %}Login History | Super Admin{% endblock %}
-{% block topbar_title %}Super Admin — Login History{% endblock %}
+{% block page_title %}Login History &amp; Session Tracking{% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <div class="page-header-text">
-    <h1><i data-lucide="key" style="color:var(--blue);width:26px;height:26px;"></i> <span>Login History</span></h1>
-    <p>Latest authentication timestamps and account status across all users.</p>
+<div class="card" style="margin-bottom: 1.25rem;">
+  <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+    <div>
+      <h3 style="margin:0;">Login History</h3>
+      <p style="margin:0.2rem 0 0;color:var(--text-muted);font-size:0.85rem;">Track successful logins, failed attempts, logouts, session durations, and active sessions.</p>
+    </div>
+    <a href="{{ url_for('superadmin.login_history', q=q, role=role_filter, status=status_filter, employee_id=emp_id_filter, date_from=date_from, date_to=date_to, export='csv') }}" class="btn btn-outline btn-sm">
+      Export CSV
+    </a>
   </div>
-</div>
 
-<div class="card">
-  <div class="table-wrapper">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Username</th>
-          <th>Email</th>
-          <th>Role</th>
-          <th>Status</th>
-          <th>Last Login</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for u in users %}
-        <tr>
-          <td><strong>{{ u.username }}</strong></td>
-          <td>{{ u.email }}</td>
-          <td><span class="badge badge-info">{{ u.role.value|upper }}</span></td>
-          <td>{{ 'Active' if u.is_active else 'Inactive' }}</td>
-          <td>{{ u.last_login.strftime('%Y-%m-%d %H:%M:%S') if u.last_login else 'Never' }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="card-body">
+    <form method="GET" action="{{ url_for('superadmin.login_history') }}" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));gap:0.75rem;margin-bottom:1rem;align-items:end;">
+      <div>
+        <label class="form-label" style="font-size:0.8rem;">Search Username / Name</label>
+        <input type="text" name="q" class="form-control" value="{{ q }}" placeholder="Username or name..."/>
+      </div>
+      <div>
+        <label class="form-label" style="font-size:0.8rem;">Employee ID</label>
+        <select name="employee_id" class="form-control">
+          <option value="">All Employees</option>
+          {% for code, name in employee_options %}
+          <option value="{{ code }}" {% if emp_id_filter == code %}selected{% endif %}>
+            {{ code }}{% if name %} — {{ name }}{% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label" style="font-size:0.8rem;">Role</label>
+        <select name="role" class="form-control">
+          <option value="">All Roles</option>
+          {% for r in ['superadmin', 'admin', 'hr', 'supervisor', 'employee'] %}
+          <option value="{{ r }}" {% if role_filter == r %}selected{% endif %}>{{ r|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label" style="font-size:0.8rem;">Login Status</label>
+        <select name="status" class="form-control">
+          <option value="">All Statuses</option>
+          {% for st in ['Success', 'Failed', 'Logged Out', 'Expired', 'Abandoned'] %}
+          <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label" style="font-size:0.8rem;">From Date</label>
+        <input type="date" name="date_from" class="form-control" value="{{ date_from }}"/>
+      </div>
+      <div>
+        <label class="form-label" style="font-size:0.8rem;">To Date</label>
+        <input type="date" name="date_to" class="form-control" value="{{ date_to }}"/>
+      </div>
+      <div style="display:flex;gap:0.5rem;">
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+        <a href="{{ url_for('superadmin.login_history') }}" class="btn btn-outline btn-sm">Reset</a>
+      </div>
+    </form>
+
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Employee ID</th>
+            <th>Username</th>
+            <th>Full Name</th>
+            <th>Role</th>
+            <th>Login Date &amp; Time</th>
+            <th>Logout Date &amp; Time</th>
+            <th>Duration</th>
+            <th>IP Address</th>
+            <th>Status</th>
+            <th>Last Activity</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in records %}
+          <tr>
+            <td>#{{ r.id }}</td>
+            <td>{{ r.employee_code or '—' }}</td>
+            <td><strong>{{ r.username }}</strong></td>
+            <td>{{ r.full_name or '—' }}</td>
+            <td><span class="badge badge-info">{{ (r.role or 'unknown')|title }}</span></td>
+            <td>{{ r.login_at.strftime('%Y-%m-%d %H:%M:%S') if r.login_at else '—' }}</td>
+            <td>{{ r.logout_at.strftime('%Y-%m-%d %H:%M:%S') if r.logout_at else '—' }}</td>
+            <td>
+              {% if r.session_duration_seconds is not none %}
+                {{ (r.session_duration_seconds // 60) }}m {{ (r.session_duration_seconds % 60) }}s
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td><code>{{ r.ip_address or '—' }}</code></td>
+            <td>
+              {% if r.status == 'Success' %}
+                <span class="badge badge-success">Active / Success</span>
+              {% elif r.status == 'Logged Out' %}
+                <span class="badge badge-secondary">Logged Out</span>
+              {% elif r.status == 'Failed' %}
+                <span class="badge badge-danger">Failed</span>
+              {% else %}
+                <span class="badge badge-warning">{{ r.status }}</span>
+              {% endif %}
+            </td>
+            <td>{{ r.last_activity_at.strftime('%Y-%m-%d %H:%M:%S') if r.last_activity_at else '—' }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="11" style="text-align:center;color:var(--text-muted);padding:2rem;">No login history records found.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if pagination and pagination.pages > 1 %}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem;">
+      <span style="font-size:0.85rem;color:var(--text-muted);">Page {{ pagination.page }} of {{ pagination.pages }} ({{ pagination.total }} records)</span>
+      <div style="display:flex;gap:0.5rem;">
+        {% if pagination.has_prev %}
+        <a href="{{ url_for('superadmin.login_history', page=pagination.prev_num, q=q, role=role_filter, status=status_filter, employee_id=emp_id_filter, date_from=date_from, date_to=date_to) }}" class="btn btn-outline btn-sm">Previous</a>
+        {% endif %}
+        {% if pagination.has_next %}
+        <a href="{{ url_for('superadmin.login_history', page=pagination.next_num, q=q, role=role_filter, status=status_filter, employee_id=emp_id_filter, date_from=date_from, date_to=date_to) }}" class="btn btn-outline btn-sm">Next</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

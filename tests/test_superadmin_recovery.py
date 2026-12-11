@@ -142,3 +142,48 @@ class TestSuperAdminRecovery:
 
             assert db.inspect(db.engine).has_table("recovery_state")
             assert db.inspect(db.engine).has_table("recovery_attempts")
+
+    def test_recovery_missing_superadmin_does_not_promote_admin(self, app, db, monkeypatch):
+        self._reset_recovery_tables(app, db)
+        secret = "SuperSecretRecoveryKey123456!"
+        monkeypatch.setenv("SUPERADMIN_RECOVERY_SECRET", secret)
+
+        with app.app_context():
+            User.query.filter_by(role=UserRole.SUPERADMIN).delete(synchronize_session=False)
+            User.query.filter(db.func.lower(User.username) == "superadmin").delete(synchronize_session=False)
+            admin_u = User.query.filter_by(username="admin").first()
+            if not admin_u:
+                admin_u = User(username="admin", email="admin_only@hrms360.local", password_hash=generate_password_hash("AdminPass1!"), role=UserRole.ADMIN, is_active=True, is_verified=True)
+                db.session.add(admin_u)
+            else:
+                admin_u.role = UserRole.ADMIN
+            db.session.commit()
+
+        client = app.test_client()
+        r = client.post("/auth/superadmin-recover", headers={"X-Recovery-Secret": secret}, json={"new_password": "NewStrongPassword1!"})
+        assert r.status_code == 404
+
+        with app.app_context():
+            admin_after = User.query.filter_by(username="admin").first()
+            assert admin_after.role == UserRole.ADMIN
+
+    def test_recovery_promotes_existing_superadmin_username_only(self, app, db, monkeypatch):
+        self._reset_recovery_tables(app, db)
+        secret = "SuperSecretRecoveryKey123456!"
+        monkeypatch.setenv("SUPERADMIN_RECOVERY_SECRET", secret)
+
+        with app.app_context():
+            User.query.filter_by(role=UserRole.SUPERADMIN).delete(synchronize_session=False)
+            User.query.filter(db.func.lower(User.username) == "superadmin").delete(synchronize_session=False)
+            sa_u = User(username="superadmin", email="sa_only@hrms360.local", password_hash=generate_password_hash("OldPass1!"), role=UserRole.ADMIN, is_active=True, is_verified=True)
+            db.session.add(sa_u)
+            db.session.commit()
+
+        client = app.test_client()
+        r = client.post("/auth/superadmin-recover", headers={"X-Recovery-Secret": secret}, json={"new_password": "NewStrongPassword1!"})
+        assert r.status_code == 200
+        assert r.get_json()["username"] == "superadmin"
+
+        with app.app_context():
+            sa_after = User.query.filter_by(username="superadmin").first()
+            assert sa_after.role == UserRole.SUPERADMIN

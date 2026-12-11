@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Policy Acknowledgements | HRMS360{% endblock %}
+{% block page_title %}Company Policy Acknowledgements{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:1.25rem;">
+  <div class="card-header"><h3 style="margin:0;">Active Company Policies</h3></div>
+  <div class="card-body table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Policy Title</th>
+          <th>Category</th>
+          <th>Effective Date</th>
+          <th>Status / Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in policies %}
+        <tr>
+          <td><strong>{{ p.title }}</strong>{% if p.description %}<br/><small style="color:var(--text-muted);">{{ p.description }}</small>{% endif %}</td>
+          <td>{{ p.category or 'General' }}</td>
+          <td>{{ p.effective_date.strftime('%Y-%m-%d') if p.effective_date else '—' }}</td>
+          <td>
+            {% if not is_admin %}
+              {% if p.id in my_acks %}
+                <span class="badge badge-success">Acknowledged ({{ my_acks[p.id].acknowledged_at.strftime('%Y-%m-%d') }})</span>
+              {% else %}
+                <form method="POST" action="{{ url_for('engagement.acknowledge_policy', policy_id=p.id) }}" style="display:inline;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                  <button type="submit" class="btn btn-primary btn-sm">Acknowledge Policy</button>
+                </form>
+              {% endif %}
+            {% else %}
+              <span class="badge badge-info">Active</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No active policies found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if is_admin %}
+<div class="card">
+  <div class="card-header"><h3 style="margin:0;">Employee Acknowledgement Records</h3></div>
+  <div class="card-body table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Employee ID</th>
+          <th>Policy ID</th>
+          <th>Status</th>
+          <th>Acknowledged At</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in acks %}
+        <tr>
+          <td>#{{ a.employee_id }}</td>
+          <td>#{{ a.policy_id }}</td>
+          <td><span class="badge badge-success">{{ a.status }}</span></td>
+          <td>{{ a.acknowledged_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No acknowledgements recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

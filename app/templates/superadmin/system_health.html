@@ -1,34 +1,119 @@
 {% extends "base.html" %}
-{% block title %}Database &amp; System Health | Super Admin{% endblock %}
-{% block topbar_title %}Super Admin — Database &amp; System Health{% endblock %}
+{% block title %}Database &amp; Backup | Super Admin{% endblock %}
+{% block page_title %}Database &amp; Backup{% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <div class="page-header-text">
-    <h1><i data-lucide="database" style="color:var(--blue);width:26px;height:26px;"></i> <span>Database &amp; System Health</span></h1>
-    <p>Live database connectivity status and schema table inventory.</p>
+<div class="grid-4" style="gap:1rem;margin-bottom:1.25rem;">
+  <div class="card">
+    <div class="card-body">
+      <div style="font-size:0.8rem;color:var(--text-muted);">Connection Status</div>
+      <div style="font-size:1.25rem;font-weight:700;margin-top:0.25rem;">
+        {% if db_ok %}<span class="badge badge-success">Connected</span>{% else %}<span class="badge badge-danger">Disconnected</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body">
+      <div style="font-size:0.8rem;color:var(--text-muted);">Database Type &amp; Name</div>
+      <div style="font-size:1.1rem;font-weight:700;margin-top:0.25rem;">{{ dialect|upper }} — {{ db_name }}</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body">
+      <div style="font-size:0.8rem;color:var(--text-muted);">Total Tables</div>
+      <div style="font-size:1.25rem;font-weight:700;margin-top:0.25rem;">{{ tables|length }}</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body">
+      <div style="font-size:0.8rem;color:var(--text-muted);">Last Backup</div>
+      <div style="font-size:0.95rem;font-weight:600;margin-top:0.25rem;">
+        {% if last_backup %}
+          {{ last_backup.created_at.strftime('%Y-%m-%d %H:%M') }} ({{ last_backup.status }})
+        {% else %}
+          No backups yet
+        {% endif %}
+      </div>
+    </div>
   </div>
 </div>
 
-<div class="card" style="margin-bottom:1.5rem;">
-  <div class="card-body">
-    <p><strong>Database Connection:</strong>
-      {% if db_ok %}
-        <span class="badge badge-success">Healthy</span>
-      {% else %}
-        <span class="badge badge-danger">Unavailable</span>
-      {% endif %}
-    </p>
-    <p><strong>Total Tables:</strong> {{ tables|length }}</p>
+<div class="grid-2" style="gap:1.25rem;margin-bottom:1.25rem;">
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Create Database Backup</h3></div>
+    <div class="card-body">
+      <p style="color:var(--text-muted);font-size:0.9rem;">Generate a full logical snapshot of all {{ tables|length }} database tables without exposing credentials.</p>
+      <form method="POST" action="{{ url_for('superadmin.create_database_backup') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <button type="submit" class="btn btn-primary">Create Backup Now</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Validate &amp; Restore Backup</h3></div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('superadmin.restore_database_backup') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <div class="form-group" style="margin-bottom:0.75rem;">
+          <label class="form-label">Select Backup File (.json or .sql)</label>
+          <input type="file" name="backup_file" class="form-control" accept=".json,.sql" required/>
+        </div>
+        <div class="form-group" style="margin-bottom:0.75rem;">
+          <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.85rem;">
+            <input type="checkbox" name="confirm_restore" value="1" required/>
+            I confirm I want to validate and restore from this backup file.
+          </label>
+        </div>
+        <button type="submit" class="btn btn-outline">Validate &amp; Restore</button>
+      </form>
+    </div>
   </div>
 </div>
 
 <div class="card">
-  <div class="card-header"><h3><span>Database Tables</span></h3></div>
-  <div class="card-body" style="display:flex;flex-wrap:wrap;gap:0.5rem;">
-    {% for t in tables %}
-      <span class="badge badge-secondary">{{ t }}</span>
-    {% endfor %}
+  <div class="card-header"><h3 style="margin:0;">Backup History</h3></div>
+  <div class="card-body table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Filename</th>
+          <th>DB Type</th>
+          <th>Size</th>
+          <th>Status</th>
+          <th>Date &amp; Time</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in backups %}
+        <tr>
+          <td>#{{ b.id }}</td>
+          <td><strong>{{ b.filename }}</strong></td>
+          <td>{{ b.db_type|upper }}</td>
+          <td>{{ (b.file_size_bytes / 1024)|round(1) if b.file_size_bytes else 0 }} KB</td>
+          <td>
+            {% if b.status == 'Success' %}<span class="badge badge-success">Success</span>
+            {% elif b.status == 'Restored' %}<span class="badge badge-info">Restored</span>
+            {% else %}<span class="badge badge-danger">{{ b.status }}</span>{% endif %}
+          </td>
+          <td>{{ b.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+          <td>
+            {% if b.file_path %}
+            <a href="{{ url_for('superadmin.download_database_backup', backup_id=b.id) }}" class="btn btn-outline btn-sm">Download</a>
+            {% else %}
+            —
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No backup history recorded yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
 </div>
 {% endblock %}
