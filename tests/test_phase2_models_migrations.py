@@ -126,6 +126,11 @@ class TestPhase2ModelsAndMigrations:
     def test_04_idempotent_double_boot_on_db_copy(self, tmp_path):
         copy_db = tmp_path / "phase2_idem_copy.db"
         shutil.copy2("ebt_system.db", copy_db)
+        conn_pre = sqlite3.connect(copy_db)
+        pre_breaks = conn_pre.execute("SELECT COUNT(*) FROM breaks").fetchone()[0]
+        pre_emps = conn_pre.execute("SELECT COUNT(*) FROM employees").fetchone()[0]
+        pre_users = conn_pre.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        conn_pre.close()
 
         old_db_url = os.environ.get("DATABASE_URL")
         old_env = os.environ.get("FLASK_ENV")
@@ -150,9 +155,9 @@ class TestPhase2ModelsAndMigrations:
             assert brk_cols.count("description") == 1
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
             assert {"offer_letters", "birthday_templates", "broadcast_messages"}.issubset(tables)
-            assert conn.execute("SELECT COUNT(*) FROM breaks").fetchone()[0] == 162
-            assert conn.execute("SELECT COUNT(*) FROM employees").fetchone()[0] == 4
-            assert conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 6
+            assert conn.execute("SELECT COUNT(*) FROM breaks").fetchone()[0] == pre_breaks
+            assert conn.execute("SELECT COUNT(*) FROM employees").fetchone()[0] == pre_emps
+            assert conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == pre_users
             conn.close()
         finally:
             if old_db_url is None:

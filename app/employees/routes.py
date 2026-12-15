@@ -109,9 +109,27 @@ def list_employees():
         )
     if dept_filter and str(dept_filter).isdigit():
         query = query.filter(Employee.department_id == int(dept_filter))
+    from app.models import LeaveStatus
+    from app.time_utils import local_today
+    today_date = local_today()
+    on_leave_emp_ids = {
+        row[0]
+        for row in db.session.query(LeaveRequest.employee_id).filter(
+            LeaveRequest.status == LeaveStatus.APPROVED,
+            LeaveRequest.start_date <= today_date,
+            LeaveRequest.end_date >= today_date,
+        ).all()
+    }
+
     if status_filter:
-        status_val = AccountStatus.ACTIVE if status_filter == "active" else AccountStatus.INACTIVE
-        query = query.filter(Employee.status == status_val)
+        if status_filter == "on_leave":
+            if on_leave_emp_ids:
+                query = query.filter(Employee.id.in_(on_leave_emp_ids))
+            else:
+                query = query.filter(db.false())
+        else:
+            status_val = AccountStatus.ACTIVE if status_filter == "active" else AccountStatus.INACTIVE
+            query = query.filter(Employee.status == status_val)
     if location_filter:
         query = query.filter(
             db.or_(
@@ -140,7 +158,10 @@ def list_employees():
     sort_col = sort_col_map.get(sort_by, Employee.full_name)
     order_expr = sort_col.desc() if sort_dir == "desc" else sort_col.asc()
 
-    employees = query.order_by(order_expr).paginate(page=page, per_page=12 if view_mode == 'grid' else 15, error_out=False)
+    default_per_page = 12 if view_mode == "grid" else 15
+    req_per_page = request.args.get("per_page", type=int)
+    per_page = req_per_page if req_per_page in (10, 12, 15, 25, 50) else default_per_page
+    employees = query.order_by(order_expr).paginate(page=page, per_page=per_page, error_out=False)
     departments = Department.query.order_by(Department.name).all()
     calendar_years = CalendarYear.query.order_by(CalendarYear.start_date.desc()).all()
 
@@ -180,6 +201,8 @@ def list_employees():
         active_pct=active_pct,
         new_joinees_count=new_joinees_count,
         departments_count=departments_count,
+        on_leave_emp_ids=on_leave_emp_ids,
+        per_page=per_page,
         import_report=import_report,
     )
 
@@ -612,10 +635,10 @@ def update_profile():
         save_path = os.path.join(upload_folder, unique_name)
         file.save(save_path)
 
-        # Store web path
+        # Store web path in persistent avatar registry
         web_path = f"/static/uploads/avatars/{unique_name}"
-        if hasattr(current_user, "avatar_url"):
-            current_user.avatar_url = web_path
+        from app.utils.avatar_service import set_employee_uploaded_photo
+        set_employee_uploaded_photo(employee.id if employee else None, current_user.id, web_path)
 
     db.session.commit()
     from app.utils.audit_service import log_audit
@@ -630,6 +653,83 @@ def update_profile():
     )
     flash("Personal contact profile updated successfully.", "success")
     return redirect(url_for("employees.profile"))
+
+
+@employees_bp.route("/profile/photo/remove", methods=["POST"])
+@login_required
+def remove_profile_photo():
+    """Remove the current user's uploaded profile photo and revert to default avatar."""
+    from app.utils.avatar_service import remove_employee_uploaded_photo
+    from app.utils.audit_service import log_audit
+
+    emp = current_user.employee
+    removed = remove_employee_uploaded_photo(emp.id if emp else None, current_user.id)
+    emp_code = emp.employee_id if emp else current_user.username
+    if removed:
+        log_audit("Photo Delete", "Employee Profile", f"Removed profile photo for {emp_code}", affected_record_id=emp_code)
+        flash("Uploaded profile photo removed. Default avatar restored.", "info")
+    else:
+        flash("No uploaded profile photo to remove.", "warning")
+    return redirect(url_for("employees.profile"))
+
+
+@employees_bp.route("/<int:emp_id>/photo", methods=["POST"])
+@login_required
+@admin_required
+def manage_employee_photo(emp_id):
+    """Allow authorized Admin/HR users to upload, replace, or remove an employee's photo."""
+    from app.utils.avatar_service import remove_employee_uploaded_photo, set_employee_uploaded_photo
+    from app.utils.audit_service import log_audit
+
+    employee = Employee.query.get_or_404(emp_id)
+    action = (request.form.get("action") or "upload").strip().lower()
+    if action == "remove":
+        removed = remove_employee_uploaded_photo(employee.id, employee.user_id)
+        if removed:
+            log_audit(
+                "Photo Delete",
+                "Employee Profile",
+                f"Admin removed profile photo for {employee.employee_id}",
+                affected_record_id=employee.employee_id,
+            )
+            flash(f"Profile photo removed for {employee.full_name}.", "info")
+        else:
+            flash("No uploaded profile photo to remove.", "warning")
+        return redirect(url_for("employees.view_employee", emp_id=employee.id))
+
+    file = request.files.get("avatar")
+    if not file or not file.filename:
+        flash("Please select a PNG, JPG, or WEBP image file.", "warning")
+        return redirect(url_for("employees.view_employee", emp_id=employee.id))
+
+    filename = secure_filename(file.filename)
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in [".jpg", ".jpeg", ".png", ".webp"]:
+        flash("Invalid photo format. Please upload a PNG, JPG, or WEBP image.", "danger")
+        return redirect(url_for("employees.view_employee", emp_id=employee.id))
+
+    file.seek(0, os.SEEK_END)
+    size = file.tell()
+    file.seek(0)
+    if size > 2 * 1024 * 1024:
+        flash("Image file too large. Maximum allowed size is 2MB.", "danger")
+        return redirect(url_for("employees.view_employee", emp_id=employee.id))
+
+    unique_name = f"emp_avatar_{employee.id}_{uuid.uuid4().hex[:8]}{ext}"
+    upload_folder = get_upload_dir("avatars")
+    save_path = os.path.join(upload_folder, unique_name)
+    file.save(save_path)
+
+    web_path = f"/static/uploads/avatars/{unique_name}"
+    set_employee_uploaded_photo(employee.id, employee.user_id, web_path)
+    log_audit(
+        "Photo Upload",
+        "Employee Profile",
+        f"Admin updated profile photo for {employee.employee_id}",
+        affected_record_id=employee.employee_id,
+    )
+    flash(f"Profile photo updated for {employee.full_name}.", "success")
+    return redirect(url_for("employees.view_employee", emp_id=employee.id))
 
 
 # ── Employee Self-Service: My Documents ─────────────────────

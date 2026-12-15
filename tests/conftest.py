@@ -8,6 +8,12 @@ def app():
     """Create test Flask application with SQLite in-memory test database."""
     os.environ["FLASK_ENV"] = "testing"
     application = create_app(TestingConfig)
+
+    @application.teardown_request
+    def _clear_login_user_between_test_requests(exc=None):
+        from flask import g
+        g.pop("_login_user", None)
+
     return application
 
 @pytest.fixture(scope="session")

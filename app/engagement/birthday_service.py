@@ -49,11 +49,12 @@ def get_upcoming_birthdays(months: int = 3, days: int | None = None, ref_date: d
         nxt = _next_birthday(dob, today)
         if today <= nxt <= cutoff:
             days_until = (nxt - today).days
+            from app.utils.avatar_service import get_employee_avatar_url
             upcoming.append({
                 "employee": emp,
                 "birthday_date": nxt,
                 "days_until": days_until,
-                "avatar_url": getattr(emp.user, "avatar_url", None) if emp.user else None,
+                "avatar_url": get_employee_avatar_url(emp),
                 "designation": emp.designation or "Team Member",
                 "department": emp.department.name if emp.department else "General",
             })

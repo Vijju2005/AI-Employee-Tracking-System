@@ -29,7 +29,13 @@
 </div>
 
 <!-- Filters Toolbar -->
-<form method="GET" class="filters-bar" style="margin-bottom:1.5rem;">
+<form method="GET" class="filters-bar" style="margin-bottom:1.5rem;flex-wrap:wrap;">
+  {% if current_user.is_admin %}
+  <div class="filter-group" style="min-width:200px;">
+    <span class="filter-label">Search Employee</span>
+    <input type="text" name="q" class="form-control" placeholder="Name or Employee ID..." value="{{ request.args.get('q','') }}"/>
+  </div>
+  {% endif %}
   <div class="filter-group">
     <span class="filter-label">From Date</span>
     <input type="date" name="from_date" class="form-control" value="{{ request.args.get('from_date','') }}"/>
@@ -50,6 +56,15 @@
       {% endfor %}
     </select>
   </div>
+  <div class="filter-group">
+    <span class="filter-label">Status</span>
+    <select name="status" class="form-control">
+      <option value="">All Statuses</option>
+      {% for st_opt in ['Present', 'Late', 'Absent', 'Half Day', 'On Leave'] %}
+      <option value="{{ st_opt }}" {% if request.args.get('status') == st_opt %}selected{% endif %}>{{ st_opt }}</option>
+      {% endfor %}
+    </select>
+  </div>
   {% endif %}
   <button type="submit" class="btn btn-primary">
     <i data-lucide="filter"></i>
@@ -60,6 +75,111 @@
     <span>Reset</span>
   </a>
 </form>
+
+{% if current_user.is_admin and admin_overview %}
+<!-- ── Admin Attendance Overview KPI Cards ──────────────────────────────── -->
+<div class="stats-grid" style="grid-template-columns:repeat(auto-fit, minmax(165px, 1fr));gap:1rem;margin-bottom:1.5rem;">
+  <div class="stat-card accent-blue">
+    <div class="stat-icon blue"><i data-lucide="users"></i></div>
+    <div class="stat-info">
+      <div class="stat-value" style="color:var(--navy);">{{ admin_overview.total_employees }}</div>
+      <div class="stat-label">Total Employees</div>
+    </div>
+  </div>
+  <div class="stat-card accent-cyan">
+    <div class="stat-icon cyan"><i data-lucide="check-circle-2"></i></div>
+    <div class="stat-info">
+      <div class="stat-value" style="color:#059669;">{{ admin_overview.present_today }}</div>
+      <div class="stat-label">Present Today</div>
+    </div>
+  </div>
+  <div class="stat-card accent-blue">
+    <div class="stat-icon blue"><i data-lucide="log-in"></i></div>
+    <div class="stat-info">
+      <div class="stat-value" style="color:#2563EB;">{{ admin_overview.checked_in }}</div>
+      <div class="stat-label">Checked In</div>
+    </div>
+  </div>
+  <div class="stat-card accent-cyan">
+    <div class="stat-icon cyan"><i data-lucide="log-out"></i></div>
+    <div class="stat-info">
+      <div class="stat-value" style="color:#0891B2;">{{ admin_overview.checked_out }}</div>
+      <div class="stat-label">Checked Out</div>
+    </div>
+  </div>
+  <div class="stat-card accent-rose">
+    <div class="stat-icon red"><i data-lucide="user-x"></i></div>
+    <div class="stat-info">
+      <div class="stat-value" style="color:#DC2626;">{{ admin_overview.absent }}</div>
+      <div class="stat-label">Absent</div>
+    </div>
+  </div>
+  <div class="stat-card accent-amber">
+    <div class="stat-icon amber"><i data-lucide="clock"></i></div>
+    <div class="stat-info">
+      <div class="stat-value" style="color:#D97706;">{{ admin_overview.late_arrivals }}</div>
+      <div class="stat-label">Late Arrivals</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Admin Employee Check-In / Check-Out Panel ────────────────────────── -->
+<div class="card" style="margin-bottom:1.5rem;border:1px solid #DCE6F5;border-radius:14px;">
+  <div class="card-header" style="background:#F8FBFF;border-bottom:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+    <h3 style="margin:0;color:#142B5C;display:flex;align-items:center;gap:0.5rem;">
+      <i data-lucide="user-check" style="color:#2563EB;"></i>
+      <span>Employee Check-In / Check-Out</span>
+    </h3>
+    <div style="font-size:0.82rem;font-weight:600;color:#475569;display:flex;align-items:center;gap:0.4rem;">
+      <i data-lucide="clock" style="width:14px;height:14px;color:#2563EB;"></i>
+      <span>Server Time: {{ now_local.strftime('%d %b %Y, %I:%M %p IST') if now_local else today }}</span>
+    </div>
+  </div>
+  <div class="card-body" style="padding:1.25rem;">
+    <form method="POST" id="adminAttendanceForm" action="{{ url_for('attendance.admin_checkin') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:1rem;align-items:end;">
+        <div>
+          <label class="form-label" style="font-weight:700;font-size:0.8rem;color:#1E293B;margin-bottom:0.35rem;display:block;">Select Employee *</label>
+          <select name="employee_id" id="adminAttEmpSelect" class="form-control searchable-select" data-search-placeholder="Search name or ID..." required onchange="updateAdminEmpPreview()">
+            <option value="">-- Choose Employee --</option>
+            {% for emp in admin_employees %}
+            <option value="{{ emp.id }}">{{ emp.employee_id }} — {{ emp.full_name }} ({{ emp.department.name if emp.department else 'General' }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label" style="font-weight:700;font-size:0.8rem;color:#1E293B;margin-bottom:0.35rem;display:block;">Remarks / Reason (Optional)</label>
+          <input type="text" name="remarks" class="form-control" placeholder="e.g., Front desk check-in, field visit..."/>
+        </div>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+          <button type="submit" formaction="{{ url_for('attendance.admin_checkin') }}" class="btn btn-success" style="flex:1;min-width:120px;">
+            <i data-lucide="log-in"></i>
+            <span>Check In</span>
+          </button>
+          <button type="submit" formaction="{{ url_for('attendance.admin_checkout') }}" class="btn btn-primary" style="flex:1;min-width:120px;background:#2563EB;border-color:#2563EB;">
+            <i data-lucide="log-out"></i>
+            <span>Check Out</span>
+          </button>
+        </div>
+      </div>
+    </form>
+    <div id="adminEmpPreviewBox" style="display:none;margin-top:1rem;padding:0.85rem 1rem;background:#F8FBFF;border:1px solid #DBEAFE;border-radius:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.85rem;">
+      <div style="display:flex;align-items:center;gap:0.85rem;">
+        <img id="adminEmpPreviewAvatar" src="" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid #BFDBFE;background:#EAF1FF;"/>
+        <div>
+          <div style="font-weight:700;color:#0F172A;font-size:0.92rem;" id="adminEmpPreviewName"></div>
+          <div style="font-size:0.78rem;color:#64748B;" id="adminEmpPreviewMeta"></div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;font-size:0.8rem;">
+        <span class="badge badge-info" id="adminEmpPreviewStatus"></span>
+        <span style="color:#475569;" id="adminEmpPreviewTimes"></span>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
 
 <!-- ── Attendance Analytics Section (Visible to Employees, hidden for Admin Attendance Roster) ──────────────────────────────────────── -->
 {% if not current_user.is_admin %}
@@ -210,13 +330,17 @@
       <thead>
         <tr>
           <th>Date</th>
-          {% if current_user.is_admin %}<th>Employee</th>{% endif %}
+          {% if current_user.is_admin %}
+          <th>Employee</th>
+          <th>Department</th>
+          {% endif %}
           <th>Check In</th>
           <th>Check Out</th>
           <th>Gross Hours</th>
           <th>Break Time</th>
           <th>Net Working Time</th>
           <th>Status</th>
+          {% if current_user.is_admin %}<th>Action</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -227,9 +351,15 @@
           </td>
           {% if current_user.is_admin %}
           <td>
-            <div style="font-weight:600;color:var(--navy);">{{ rec.employee.full_name }}</div>
-            <div style="font-size:0.75rem;color:var(--text-muted);">{{ rec.employee.employee_id }}</div>
+            <div style="display:flex;align-items:center;gap:0.65rem;">
+              <img src="{{ rec.employee.avatar_url }}" alt="{{ rec.employee.full_name }}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid #CBD5E1;background:#EAF1FF;flex-shrink:0;"/>
+              <div>
+                <div style="font-weight:600;color:var(--navy);">{{ rec.employee.full_name }}</div>
+                <div style="font-size:0.75rem;color:var(--text-muted);">{{ rec.employee.employee_id }}</div>
+              </div>
+            </div>
           </td>
+          <td>{{ rec.employee.department.name if rec.employee.department else 'General' }}</td>
           {% endif %}
           <td>
             <span class="badge badge-secondary" style="font-variant-numeric:tabular-nums;">
@@ -249,7 +379,11 @@
             <strong style="color:var(--blue);font-size:0.92rem;">{{ "%.1f"|format(rec.net_working_minutes/60) }}h</strong>
           </td>
           <td>
-            {% if rec.status.value == 'Present' %}
+            {% if rec.id in late_record_ids and rec.status.value == 'Present' %}
+              <span class="badge badge-warning" style="background:#FFFBEB;color:#D97706;border:1px solid #FDE68A;">
+                <i data-lucide="clock" style="width:12px;height:12px;"></i> Late
+              </span>
+            {% elif rec.status.value == 'Present' %}
               <span class="badge badge-success">
                 <i data-lucide="check-circle-2" style="width:12px;height:12px;"></i> Present
               </span>
@@ -265,10 +399,29 @@
               <span class="badge badge-secondary">{{ rec.status.value }}</span>
             {% endif %}
           </td>
+          {% if current_user.is_admin %}
+          <td>
+            <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
+              {% if rec.check_in and not rec.check_out %}
+              <form method="POST" action="{{ url_for('attendance.admin_checkout') }}" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <input type="hidden" name="employee_id" value="{{ rec.employee_id }}"/>
+                <button type="submit" class="btn btn-sm btn-primary" style="padding:0.25rem 0.55rem;font-size:0.74rem;" title="Check Out Employee">
+                  <i data-lucide="log-out" style="width:12px;height:12px;"></i> Out
+                </button>
+              </form>
+              {% endif %}
+              <button type="button" class="btn btn-sm btn-outline-navy" style="padding:0.25rem 0.55rem;font-size:0.74rem;"
+                      onclick="openCorrectionModal({{ rec.id }}, '{{ rec.employee.full_name|e }}', '{{ rec.status.value }}')" title="Correct Attendance">
+                <i data-lucide="edit-3" style="width:12px;height:12px;"></i> Edit
+              </button>
+            </div>
+          </td>
+          {% endif %}
         </tr>
         {% else %}
         <tr>
-          <td colspan="{{ 8 if current_user.is_admin else 7 }}" style="text-align:center;padding:3rem 1.5rem;color:var(--text-muted);">
+          <td colspan="{{ 10 if current_user.is_admin else 7 }}" style="text-align:center;padding:3rem 1.5rem;color:var(--text-muted);">
             <i data-lucide="calendar" style="width:36px;height:36px;margin-bottom:0.5rem;display:inline-block;"></i>
             <div style="font-weight:700;color:var(--navy);font-size:1rem;">No attendance records found</div>
             <div style="font-size:0.84rem;">Records will populate as employees check in daily.</div>
@@ -279,9 +432,84 @@
     </table>
   </div>
 </div>
+
+{% if current_user.is_admin %}
+<!-- Attendance Correction Modal -->
+<div id="attCorrectionModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:9999;align-items:center;justify-content:center;padding:1rem;">
+  <div style="background:#FFFFFF;border-radius:14px;width:100%;max-width:460px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.15);overflow:hidden;">
+    <div style="padding:1rem 1.25rem;background:#142B5C;color:#FFFFFF;display:flex;align-items:center;justify-content:space-between;">
+      <h4 style="margin:0;font-size:1rem;font-weight:700;color:#FFFFFF;">Correct Attendance — <span id="corrEmpName"></span></h4>
+      <button type="button" onclick="closeCorrectionModal()" style="background:none;border:none;color:#FFFFFF;font-size:1.3rem;cursor:pointer;">&times;</button>
+    </div>
+    <form method="POST" id="attCorrectionForm" style="padding:1.25rem;display:flex;flex-direction:column;gap:0.9rem;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div>
+        <label class="form-label" style="font-weight:700;font-size:0.8rem;">Status</label>
+        <select name="status" id="corrStatusSelect" class="form-control">
+          <option value="Present">Present</option>
+          <option value="Half Day">Half Day</option>
+          <option value="Absent">Absent</option>
+          <option value="On Leave">On Leave</option>
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+        <div>
+          <label class="form-label" style="font-weight:700;font-size:0.8rem;">Check-In (HH:MM IST)</label>
+          <input type="time" name="check_in_time" class="form-control"/>
+        </div>
+        <div>
+          <label class="form-label" style="font-weight:700;font-size:0.8rem;">Check-Out (HH:MM IST)</label>
+          <input type="time" name="check_out_time" class="form-control"/>
+        </div>
+      </div>
+      <div>
+        <label class="form-label" style="font-weight:700;font-size:0.8rem;">Mandatory Reason *</label>
+        <textarea name="reason" rows="2" class="form-control" required placeholder="Explain why this attendance record is being corrected..."></textarea>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:0.6rem;">
+        <button type="button" onclick="closeCorrectionModal()" class="btn btn-outline-navy btn-sm">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Correction</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}
+{% if current_user.is_admin %}
+<script>
+const adminEmpStatusMap = {{ (emp_att_status or {}) | tojson }};
+function updateAdminEmpPreview() {
+  const sel = document.getElementById('adminAttEmpSelect');
+  const box = document.getElementById('adminEmpPreviewBox');
+  if (!sel || !box) return;
+  const info = adminEmpStatusMap[sel.value];
+  if (!info) {
+    box.style.display = 'none';
+    return;
+  }
+  document.getElementById('adminEmpPreviewAvatar').src = info.avatar_url;
+  document.getElementById('adminEmpPreviewName').textContent = info.full_name + ' (' + info.employee_id + ')';
+  document.getElementById('adminEmpPreviewMeta').textContent = info.department + ' • ' + info.designation;
+  document.getElementById('adminEmpPreviewStatus').textContent = info.status_label;
+  document.getElementById('adminEmpPreviewTimes').textContent = 'In: ' + info.check_in_str + '  |  Out: ' + info.check_out_str;
+  box.style.display = 'flex';
+}
+function openCorrectionModal(attId, empName, statusVal) {
+  const modal = document.getElementById('attCorrectionModal');
+  const form = document.getElementById('attCorrectionForm');
+  document.getElementById('corrEmpName').textContent = empName;
+  document.getElementById('corrStatusSelect').value = statusVal;
+  form.action = '/attendance/admin/correct/' + attId;
+  modal.style.display = 'flex';
+}
+function closeCorrectionModal() {
+  const modal = document.getElementById('attCorrectionModal');
+  if (modal) modal.style.display = 'none';
+}
+</script>
+{% endif %}
 {% if not current_user.is_admin %}
 <script>
 document.addEventListener('DOMContentLoaded', function () {

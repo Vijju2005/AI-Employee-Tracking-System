@@ -355,3 +355,25 @@ window.EBT = window.HRMS360;
     });
   });
 })();
+
+// ── Preserve Sidebar Scroll Position Across Navigation ──
+(function initSidebarScrollPersistence() {
+  var KEY = 'hrms360_sidebar_scroll';
+  document.addEventListener('DOMContentLoaded', function () {
+    var sidebar = document.querySelector('.sidebar');
+    if (!sidebar) return;
+    var saved = sessionStorage.getItem(KEY);
+    if (saved !== null) {
+      var pos = parseInt(saved, 10);
+      if (!isNaN(pos)) sidebar.scrollTop = pos;
+    }
+    sidebar.addEventListener('scroll', function () {
+      sessionStorage.setItem(KEY, String(sidebar.scrollTop));
+    }, { passive: true });
+    sidebar.querySelectorAll('a').forEach(function (link) {
+      link.addEventListener('click', function () {
+        sessionStorage.setItem(KEY, String(sidebar.scrollTop));
+      });
+    });
+  });
+})();

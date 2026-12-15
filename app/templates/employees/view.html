@@ -17,8 +17,8 @@
   <div class="reports-header-card" style="margin-bottom:1.5rem;background:linear-gradient(135deg, #0F172A 0%, #1E3A8A 100%);border-radius:16px;padding:1.75rem 2rem;color:#FFFFFF;box-shadow:0 10px 25px -5px rgba(15,23,42,0.3);display:block;">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1.5rem;">
       <div style="display:flex;align-items:center;gap:1.5rem;">
-        <div style="width:76px;height:76px;border-radius:20px;background:linear-gradient(135deg, #2563EB 0%, #06B6D4 100%);color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:800;box-shadow:0 8px 20px rgba(37,99,235,0.4);border:2px solid rgba(255,255,255,0.2);">
-          {{ employee.full_name[0].upper() }}
+        <div style="position:relative;flex-shrink:0;">
+          <img id="empViewAvatarPreview" src="{{ employee.avatar_url }}" alt="{{ employee.full_name }}" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,0.35);background:#EAF1FF;box-shadow:0 8px 20px rgba(15,23,42,0.3);"/>
         </div>
         <div>
           <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
@@ -75,6 +75,42 @@
     </div>
     {% endif %}
   </div>
+
+  {% if current_user.is_hr_or_admin %}
+  <!-- Admin/HR Profile Photo Management -->
+  <div class="card" style="margin-bottom:1.25rem;border:1px solid #E2E8F0;border-radius:14px;">
+    <div class="card-body" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;padding:0.9rem 1.25rem;">
+      <div style="display:flex;align-items:center;gap:0.85rem;">
+        <img id="empViewPhotoCardPreview" src="{{ employee.avatar_url }}" alt="{{ employee.full_name }}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #DBEAFE;background:#EAF1FF;"/>
+        <div>
+          <div style="font-weight:700;font-size:0.9rem;color:#172B4D;">Employee Profile Photo</div>
+          <div style="font-size:0.77rem;color:#64748B;">PNG, JPG, or WEBP (max 2MB). Uploaded photo takes priority over default avatar.</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+        <form method="POST" action="{{ url_for('employees.manage_employee_photo', emp_id=employee.id) }}" enctype="multipart/form-data" style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+          <input type="hidden" name="action" value="upload"/>
+          <input type="file" name="avatar" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" class="form-control" style="max-width:230px;font-size:0.8rem;" onchange="if(this.files&&this.files[0]){const r=new FileReader();r.onload=e=>{['empViewAvatarPreview','empViewPhotoCardPreview'].forEach(id=>{const el=document.getElementById(id);if(el)el.src=e.target.result;});};r.readAsDataURL(this.files[0]);}"/>
+          <button type="submit" class="btn btn-primary btn-sm">
+            <i data-lucide="upload" style="width:14px;height:14px;"></i>
+            <span>Upload Photo</span>
+          </button>
+        </form>
+        {% if employee_has_uploaded_photo(employee) %}
+        <form method="POST" action="{{ url_for('employees.manage_employee_photo', emp_id=employee.id) }}" style="display:inline;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+          <input type="hidden" name="action" value="remove"/>
+          <button type="submit" class="btn btn-outline btn-sm" style="color:#DC2626;border-color:#FECACA;" onclick="return confirm('Remove uploaded photo and restore default avatar?');">
+            <i data-lucide="trash-2" style="width:14px;height:14px;"></i>
+            <span>Remove</span>
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
 
   <!-- 10-Section Navigation Tabs -->
   <div style="display:flex;gap:0.45rem;border-bottom:2px solid #E2E8F0;margin-bottom:1.5rem;overflow-x:auto;padding-bottom:0.35rem;">

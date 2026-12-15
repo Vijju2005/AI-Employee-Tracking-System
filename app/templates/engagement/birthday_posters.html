@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Birthday Poster Editor | HRMS360{% endblock %}
+{% block page_title %}Custom Birthday Poster Editor{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="gap:1.25rem;align-items:start;margin-bottom:1.25rem;">
+  <!-- LEFT SIDE: Poster Customization Controls -->
+  <div class="card">
+    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+      <h3 style="margin:0;">Customize Birthday Poster</h3>
+      <div style="display:flex;gap:0.45rem;">
+        <a href="{{ url_for('engagement.birthday_gallery', employee_id=selected_emp.id if selected_emp else None) }}" class="btn btn-primary btn-sm">20 Poster Gallery</a>
+        <a href="{{ url_for('engagement.birthday_assistant', employee_id=selected_emp.id if selected_emp else None) }}" class="btn btn-outline btn-sm">Poster Studio</a>
+        <a href="{{ url_for('engagement.birthdays') }}" class="btn btn-outline btn-sm">Back to Birthdays</a>
+      </div>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('engagement.birthday_posters') }}" id="posterEditorForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        {% if selected_emp %}
+        <input type="hidden" name="employee_id" value="{{ selected_emp.id }}"/>
+        {% endif %}
+
+        <div class="form-group" style="margin-bottom:0.85rem;">
+          <label class="form-label">Employee Name on Poster *</label>
+          <input type="text" name="employee_name" id="posterEmpName" class="form-control" required
+                 value="{{ selected_emp.full_name if selected_emp else '' }}" placeholder="e.g., Happy Birthday Priya!"/>
+          <small style="color:var(--text-muted);font-size:0.75rem;">Editing this updates only the poster, never the employee's official record.</small>
+        </div>
+
+        <div class="grid-2" style="gap:0.75rem;margin-bottom:0.85rem;">
+          <div class="form-group">
+            <label class="form-label">Poster Template</label>
+            <select name="template_name" id="posterTemplate" class="form-control">
+              {% for tpl in ['Blue Corporate Birthday', 'Elegant Floral Birthday', 'Colourful Birthday Celebration', 'Minimal Professional Birthday', 'Pastel Birthday', 'Balloons and Confetti', 'Modern Gradient Birthday', 'Gift and Cake Birthday'] %}
+              <option value="{{ tpl }}">{{ tpl }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Recipient Scope</label>
+            <select name="recipient_scope" class="form-control">
+              <option value="all">All Employees</option>
+              <option value="department">Specific Department</option>
+              <option value="individual" {% if selected_emp %}selected{% endif %}>Individual Employee</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-3" style="gap:0.75rem;margin-bottom:0.85rem;">
+          <div class="form-group">
+            <label class="form-label">Name Size</label>
+            <select id="posterNameSize" class="form-control">
+              <option value="1.5rem">Medium</option>
+              <option value="2rem" selected>Large</option>
+              <option value="2.5rem">Extra Large</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Name Color</label>
+            <input type="color" id="posterNameColor" class="form-control" value="#2563EB" style="height:38px;padding:0.2rem;"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Alignment</label>
+            <select id="posterAlign" class="form-control">
+              <option value="center" selected>Center</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0.85rem;">
+          <label class="form-label">Birthday Heading</label>
+          <input type="text" name="heading" id="posterHeading" class="form-control" value="Happy Birthday!"/>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0.85rem;">
+          <label class="form-label">Greeting Message *</label>
+          <textarea name="message" id="posterMessage" class="form-control" rows="4" required>Dear {{ selected_emp.full_name if selected_emp else 'Colleague' }},
+
+Wishing you a very Happy Birthday! May your day be filled with happiness, success, and wonderful memories.
+
+Best wishes,
+HRMS360 Team</textarea>
+        </div>
+
+        <div class="grid-2" style="gap:0.75rem;margin-bottom:1rem;">
+          <div class="form-group">
+            <label class="form-label">Company Name</label>
+            <input type="text" name="company_name" id="posterCompany" class="form-control" value="HRMS360"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Sender / HR Department</label>
+            <input type="text" name="sender_name" id="posterSender" class="form-control" value="HR Department"/>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+          <button type="submit" name="action" value="draft" class="btn btn-outline btn-sm">Save as Draft</button>
+          <button type="submit" name="action" value="publish" class="btn btn-primary btn-sm">Publish Birthday Wishes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- RIGHT SIDE: Large Live Birthday Poster Preview -->
+  <div class="card" style="border:2px solid #2563EB;">
+    <div class="card-header" style="background:#EAF1FF;">
+      <h3 style="margin:0;color:#142B5C;">Live Birthday Poster Preview</h3>
+    </div>
+    <div class="card-body" id="posterLivePreview" style="text-align:center;padding:2.5rem 1.75rem;background:#F7F9FD;min-height:360px;display:flex;flex-direction:column;justify-content:center;">
+      <div id="prevTpl" style="font-size:0.78rem;font-weight:700;color:#2563EB;text-transform:uppercase;letter-spacing:1px;margin-bottom:0.5rem;">Blue Corporate Birthday</div>
+      <h1 id="prevHeading" style="color:#142B5C;font-size:2rem;margin:0.25rem 0;">Happy Birthday!</h1>
+      <h2 id="prevEmp" style="color:#2563EB;font-size:2rem;margin:0.35rem 0 1.15rem;">{{ selected_emp.full_name if selected_emp else 'Employee Name' }}</h2>
+      <p id="prevMsg" style="color:#334155;font-size:0.98rem;line-height:1.65;white-space:pre-line;max-width:480px;margin:0 auto 1.5rem;"></p>
+      <div style="color:#64748B;font-size:0.85rem;">
+        <span id="prevCompany">HRMS360</span> · Warm wishes from <strong id="prevSender">HR Department</strong>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3 style="margin:0;">Birthday Poster History</h3></div>
+  <div class="card-body table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Poster Name</th>
+          <th>Template</th>
+          <th>Scope</th>
+          <th>Recipients</th>
+          <th>Status</th>
+          <th>Created At</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in posters %}
+        <tr>
+          <td><strong>{{ p.employee_name }}</strong></td>
+          <td>{{ p.template_name }}</td>
+          <td>{{ p.recipient_scope|title }}</td>
+          <td>{{ p.recipient_count }}</td>
+          <td>
+            {% if p.status == 'Published' %}<span class="badge badge-success">Published</span>
+            {% else %}<span class="badge badge-warning">{{ p.status }}</span>{% endif %}
+          </td>
+          <td>{{ p.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td><a href="{{ url_for('engagement.view_birthday_poster', poster_id=p.id) }}" class="btn btn-outline btn-sm">View Poster</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No birthday posters created yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var empInput = document.getElementById('posterEmpName');
+  var tplInput = document.getElementById('posterTemplate');
+  var headInput = document.getElementById('posterHeading');
+  var msgInput = document.getElementById('posterMessage');
+  var compInput = document.getElementById('posterCompany');
+  var sendInput = document.getElementById('posterSender');
+  var sizeInput = document.getElementById('posterNameSize');
+  var colorInput = document.getElementById('posterNameColor');
+  var alignInput = document.getElementById('posterAlign');
+  var box = document.getElementById('posterLivePreview');
+
+  function syncPreview() {
+    if (!box) return;
+    document.getElementById('prevTpl').textContent = (tplInput && tplInput.value) || 'Blue Corporate Birthday';
+    document.getElementById('prevHeading').textContent = (headInput && headInput.value) || 'Happy Birthday!';
+    var empEl = document.getElementById('prevEmp');
+    empEl.textContent = (empInput && empInput.value.trim()) || 'Employee Name';
+    if (sizeInput) empEl.style.fontSize = sizeInput.value;
+    if (colorInput) empEl.style.color = colorInput.value;
+    document.getElementById('prevMsg').textContent = (msgInput && msgInput.value) || '';
+    document.getElementById('prevCompany').textContent = (compInput && compInput.value) || 'HRMS360';
+    document.getElementById('prevSender').textContent = (sendInput && sendInput.value) || 'HR Department';
+    if (alignInput) box.style.textAlign = alignInput.value;
+  }
+
+  [empInput, tplInput, headInput, msgInput, compInput, sendInput, sizeInput, colorInput, alignInput].forEach(function (el) {
+    if (!el) return;
+    el.addEventListener('input', syncPreview);
+    el.addEventListener('change', syncPreview);
+  });
+  syncPreview();
+})();
+</script>
+{% endblock %}

@@ -3738,3 +3738,40 @@ body {
   background: #1D4ED8;
   border-color: #1D4ED8;
 }
+
+/* ── Employee Dashboard UI Refinement ── */
+.dashboard-grid,
+.emp-dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+.dashboard-grid .card,
+.emp-dashboard-grid .card {
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  height: 100%;
+}
+.dashboard-grid .card-header,
+.emp-dashboard-grid .card-header {
+  padding: 0.9rem 1.15rem;
+  border-bottom: 1px solid #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.dashboard-grid .card-body,
+.emp-dashboard-grid .card-body {
+  padding: 1rem 1.15rem;
+}
+@media (max-width: 768px) {
+  .dashboard-grid,
+  .emp-dashboard-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}

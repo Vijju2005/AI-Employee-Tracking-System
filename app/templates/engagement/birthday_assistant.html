@@ -1,0 +1,1075 @@
+{% extends "base.html" %}
+{% block title %}AI Birthday Poster Assistant & Design Studio | HRMS360{% endblock %}
+{% block page_title %}AI Birthday Poster Assistant & Design Studio{% endblock %}
+
+{% block content %}
+<style>
+  .studio-topbar {
+    background: #FFFFFF;
+    border: 1px solid #DCE6F5;
+    border-radius: 14px;
+    padding: 0.75rem 1.1rem;
+    margin-bottom: 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .studio-grid {
+    display: grid;
+    grid-template-columns: 330px minmax(340px, 1fr) 330px;
+    gap: 1rem;
+    align-items: start;
+  }
+  @media (max-width: 1260px) {
+    .studio-grid { grid-template-columns: 310px 1fr; }
+    .studio-right-panel { grid-column: 1 / -1; }
+  }
+  @media (max-width: 860px) {
+    .studio-grid { grid-template-columns: 1fr; }
+  }
+  .studio-panel {
+    background: #FFFFFF;
+    border: 1px solid #DCE6F5;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  }
+  .studio-panel-head {
+    padding: 0.75rem 1rem;
+    background: #F8FAFC;
+    border-bottom: 1px solid #E2E8F0;
+    font-weight: 700;
+    color: #142B5C;
+    font-size: 0.9rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .studio-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: #F1F5F9;
+    border-bottom: 1px solid #E2E8F0;
+  }
+  .studio-tab-btn {
+    border: none;
+    background: transparent;
+    padding: 0.55rem 0.25rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .studio-tab-btn.active {
+    background: #FFFFFF;
+    color: #2563EB;
+    border-bottom-color: #2563EB;
+  }
+  .studio-tab-pane { display: none; padding: 0.9rem; max-height: 760px; overflow-y: auto; }
+  .studio-tab-pane.active { display: flex; flex-direction: column; gap: 0.7rem; }
+  .mini-tpl-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+  .mini-tpl-card {
+    border: 2px solid #E2E8F0;
+    border-radius: 10px;
+    overflow: hidden;
+    cursor: pointer;
+    background: #FFFFFF;
+    text-align: left;
+    padding: 0;
+    transition: border-color 0.15s ease;
+  }
+  .mini-tpl-card.active { border-color: #2563EB; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18); }
+  .mini-tpl-card img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block; }
+  .mini-tpl-label {
+    padding: 0.3rem 0.45rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #1E293B;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .canvas-stage {
+    padding: 1rem;
+    background: #F4F7FC;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .canvas-frame {
+    position: relative;
+    width: 100%;
+    max-width: 470px;
+    aspect-ratio: 4 / 5;
+    background: #FFFFFF;
+    border-radius: 12px;
+    border: 1px solid #CBD5E1;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.1);
+    overflow: hidden;
+  }
+  .canvas-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .canvas-spinner {
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.65);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    color: #1D4ED8;
+    font-size: 0.88rem;
+  }
+  .canvas-spinner.show { display: flex; }
+  .layer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    background: #F8FAFC;
+    font-size: 0.8rem;
+  }
+  .decor-check-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+    font-size: 0.75rem;
+  }
+  .decor-check-item {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.45rem;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    background: #F8FAFC;
+    cursor: pointer;
+  }
+  .ctrl-label { font-size: 0.76rem; font-weight: 600; color: #334155; margin-bottom: 0.2rem; display: block; }
+</style>
+
+<div class="studio-topbar">
+  <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
+    <span style="background:#EAF1FF;color:#1D4ED8;padding:0.25rem 0.65rem;border-radius:999px;font-size:0.75rem;font-weight:700;">
+      Design #<span id="activeTplBadge">{{ initial_state.template_id }}</span>
+    </span>
+    <strong id="activeTplTitle" style="color:#142B5C;font-size:0.95rem;">{{ initial_state.template_name }}</strong>
+    {% if draft_id %}
+    <span style="background:#FEF3C7;color:#92400E;padding:0.2rem 0.55rem;border-radius:999px;font-size:0.72rem;font-weight:600;">Editing Draft #{{ draft_id }}</span>
+    {% endif %}
+  </div>
+  <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+    <button type="button" id="undoBtn" class="btn btn-outline btn-sm" disabled>Undo</button>
+    <button type="button" id="redoBtn" class="btn btn-outline btn-sm" disabled>Redo</button>
+    <button type="button" id="resetBtn" class="btn btn-outline btn-sm">Reset Design</button>
+    <a href="{{ url_for('engagement.birthday_gallery', employee_id=selected_emp.id if selected_emp else None) }}" class="btn btn-outline btn-sm">20 Poster Gallery</a>
+    <a href="{{ url_for('engagement.birthdays') }}" class="btn btn-outline btn-sm">Back to Birthdays</a>
+  </div>
+</div>
+
+<form method="POST" action="{{ url_for('engagement.birthday_assistant_publish') }}" enctype="multipart/form-data" id="studioForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+  <input type="hidden" name="draft_id" id="draftIdInput" value="{{ draft_id or '' }}"/>
+  <input type="hidden" name="template_id" id="tplIdInput" value="{{ initial_state.template_id }}"/>
+  <input type="hidden" name="template_name" id="tplNameInput" value="{{ initial_state.template_name }}"/>
+  <input type="hidden" name="photo_url" id="photoUrlInput" value="{{ initial_state.photo_url or '' }}"/>
+  <input type="hidden" name="logo_url" id="logoUrlInput" value="{{ initial_state.logo_url or '' }}"/>
+  <input type="hidden" name="bg_url" id="bgUrlInput" value="{{ initial_state.bg_url or '' }}"/>
+  <input type="hidden" name="design_seed" id="designSeedInput" value="{{ initial_state.design_seed or 1 }}"/>
+  <input type="hidden" name="active_decors" id="activeDecorsInput" value='{{ initial_state.active_decors|tojson }}'/>
+  <input type="hidden" name="action" id="formActionInput" value="publish"/>
+
+  <div class="studio-grid">
+    <!-- LEFT PANEL: Templates, Layers, Text, Photo, Decor & AI -->
+    <div class="studio-panel">
+      <div class="studio-tabs" id="studioTabs">
+        <button type="button" class="studio-tab-btn active" data-pane="paneTemplates">Designs</button>
+        <button type="button" class="studio-tab-btn" data-pane="paneLayers">Layers</button>
+        <button type="button" class="studio-tab-btn" data-pane="paneText">Text</button>
+        <button type="button" class="studio-tab-btn" data-pane="panePhoto">Photo</button>
+        <button type="button" class="studio-tab-btn" data-pane="paneDecor">Decor/AI</button>
+      </div>
+
+      <!-- Pane 1: 20 Templates Switcher -->
+      <div class="studio-tab-pane active" id="paneTemplates">
+        <input type="text" id="miniTplSearch" class="form-control form-control-sm" placeholder="Filter 20 templates...">
+        <div class="mini-tpl-grid" id="miniTplGrid">
+          {% for tpl in catalog %}
+          <button type="button"
+                  class="mini-tpl-card {% if tpl.id == initial_state.template_id %}active{% endif %}"
+                  data-id="{{ tpl.id }}"
+                  data-name="{{ tpl.name }}"
+                  data-accent="{{ tpl.accent }}"
+                  data-heading="{{ tpl.heading }}"
+                  data-text="{{ tpl.text }}"
+                  data-font="{{ tpl.font_style }}"
+                  data-decors='{{ tpl.decor_items|tojson }}'>
+            <img src="{{ tpl.thumb_url }}" alt="{{ tpl.name }}" loading="lazy">
+            <div class="mini-tpl-label">#{{ tpl.id }} {{ tpl.name }}</div>
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Pane 2: Layer Visibility Controls -->
+      <div class="studio-tab-pane" id="paneLayers">
+        <div style="font-size:0.78rem;color:#64748B;">Toggle individual poster layers on or off:</div>
+        <label class="layer-row"><span>Heading Banner</span><input type="checkbox" name="show_heading" id="showHeadingChk" value="1" {% if initial_state.show_heading %}checked{% endif %}></label>
+        <label class="layer-row"><span>Employee Portrait</span><input type="checkbox" name="show_photo" id="showPhotoChk" value="1" {% if initial_state.show_photo %}checked{% endif %}></label>
+        <label class="layer-row"><span>Employee Name</span><input type="checkbox" name="show_name" id="showNameChk" value="1" {% if initial_state.show_name %}checked{% endif %}></label>
+        <label class="layer-row"><span>Department Badge / Ribbon</span><input type="checkbox" name="show_department" id="showDeptChk" value="1" {% if initial_state.show_department %}checked{% endif %}></label>
+        <label class="layer-row"><span>Birthday Message</span><input type="checkbox" name="show_message" id="showMsgChk" value="1" {% if initial_state.show_message %}checked{% endif %}></label>
+        <label class="layer-row"><span>Decorative Elements</span><input type="checkbox" name="show_decorations" id="showDecorChk" value="1" {% if initial_state.show_decorations %}checked{% endif %}></label>
+        <label class="layer-row"><span>Footer &amp; Signature</span><input type="checkbox" name="show_footer" id="showFooterChk" value="1" {% if initial_state.show_footer %}checked{% endif %}></label>
+      </div>
+
+      <!-- Pane 3: Text & Typography -->
+      <div class="studio-tab-pane" id="paneText">
+        <div>
+          <label class="ctrl-label">Heading</label>
+          <input type="text" name="heading" id="headingInput" class="form-control form-control-sm" value="{{ initial_state.heading }}">
+        </div>
+        <div>
+          <label class="ctrl-label">Employee Name (on poster)</label>
+          <input type="text" name="employee_name" id="empNameInput" class="form-control form-control-sm" required value="{{ initial_state.employee_name }}">
+        </div>
+        <div>
+          <label class="ctrl-label">Department</label>
+          <input type="text" name="department_name" id="deptNameInput" class="form-control form-control-sm" value="{{ initial_state.department_name }}">
+        </div>
+        <div>
+          <label class="ctrl-label">Greeting Message *</label>
+          <textarea name="message" id="msgInput" rows="4" class="form-control form-control-sm" required>{{ initial_state.message }}</textarea>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
+          <div>
+            <label class="ctrl-label">Company Name</label>
+            <input type="text" name="company_name" id="companyInput" class="form-control form-control-sm" value="{{ initial_state.company_name }}">
+          </div>
+          <div>
+            <label class="ctrl-label">Sender Name</label>
+            <input type="text" name="sender_name" id="senderInput" class="form-control form-control-sm" value="{{ initial_state.sender_name }}">
+          </div>
+        </div>
+        <div>
+          <label class="ctrl-label">Footer Note</label>
+          <input type="text" name="footer_message" id="footerInput" class="form-control form-control-sm" value="{{ initial_state.footer_message }}">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
+          <div>
+            <label class="ctrl-label">Font Style</label>
+            <select name="font_family" id="fontFamilySelect" class="form-control form-control-sm">
+              <option value="serif" {% if initial_state.font_family == 'serif' %}selected{% endif %}>Luxury Serif</option>
+              <option value="sans" {% if initial_state.font_family == 'sans' %}selected{% endif %}>Corporate Sans</option>
+              <option value="rounded" {% if initial_state.font_family == 'rounded' %}selected{% endif %}>Festive Rounded</option>
+            </select>
+          </div>
+          <div>
+            <label class="ctrl-label">Text Alignment</label>
+            <select name="text_align" id="textAlignSelect" class="form-control form-control-sm">
+              <option value="center" {% if initial_state.text_align == 'center' %}selected{% endif %}>Center</option>
+              <option value="left" {% if initial_state.text_align == 'left' %}selected{% endif %}>Left</option>
+              <option value="right" {% if initial_state.text_align == 'right' %}selected{% endif %}>Right</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;gap:0.75rem;">
+          <label style="font-size:0.78rem;display:flex;align-items:center;gap:0.3rem;">
+            <input type="checkbox" name="text_bold" id="textBoldChk" value="1" {% if initial_state.text_bold %}checked{% endif %}> Bold Body
+          </label>
+          <label style="font-size:0.78rem;display:flex;align-items:center;gap:0.3rem;">
+            <input type="checkbox" name="text_italic" id="textItalicChk" value="1" {% if initial_state.text_italic %}checked{% endif %}> Italic
+          </label>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:0.4rem;">
+          <div>
+            <label class="ctrl-label">Accent</label>
+            <input type="color" name="name_color" id="nameColorInput" class="form-control form-control-sm" value="{{ initial_state.name_color }}">
+          </div>
+          <div>
+            <label class="ctrl-label">Heading</label>
+            <input type="color" name="heading_color" id="headingColorInput" class="form-control form-control-sm" value="{{ initial_state.heading_color }}">
+          </div>
+          <div>
+            <label class="ctrl-label">Body</label>
+            <input type="color" name="text_color" id="textColorInput" class="form-control form-control-sm" value="{{ initial_state.text_color }}">
+          </div>
+        </div>
+        <div>
+          <label class="ctrl-label">Heading Size: <span id="headSizeVal">{{ initial_state.heading_size_px }}</span>px</label>
+          <input type="range" name="heading_size_px" id="headSizeRange" min="60" max="132" value="{{ initial_state.heading_size_px }}" style="width:100%;">
+        </div>
+        <div>
+          <label class="ctrl-label">Name Size: <span id="nameSizeVal">{{ initial_state.name_size_px }}</span>px</label>
+          <input type="range" name="name_size_px" id="nameSizeRange" min="60" max="132" value="{{ initial_state.name_size_px }}" style="width:100%;">
+        </div>
+        <div>
+          <label class="ctrl-label">Body Size: <span id="bodySizeVal">{{ initial_state.body_size_px }}</span>px</label>
+          <input type="range" name="body_size_px" id="bodySizeRange" min="30" max="62" value="{{ initial_state.body_size_px }}" style="width:100%;">
+        </div>
+        <div>
+          <label class="ctrl-label">Line Spacing: <span id="lineSpaceVal">{{ initial_state.line_spacing }}</span></label>
+          <input type="range" name="line_spacing" id="lineSpaceRange" min="1.0" max="1.75" step="0.05" value="{{ initial_state.line_spacing }}" style="width:100%;">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
+          <div>
+            <label class="ctrl-label">Text Move X</label>
+            <input type="range" name="text_offset_x" id="textOffXRange" min="-250" max="250" value="{{ initial_state.text_offset_x }}" style="width:100%;">
+          </div>
+          <div>
+            <label class="ctrl-label">Text Move Y</label>
+            <input type="range" name="text_offset_y" id="textOffYRange" min="-250" max="250" value="{{ initial_state.text_offset_y }}" style="width:100%;">
+          </div>
+        </div>
+      </div>
+
+      <!-- Pane 4: Photo Controls -->
+      <div class="studio-tab-pane" id="panePhoto">
+        <div style="border:1px dashed #93C5FD;background:#F8FAFC;border-radius:10px;padding:0.65rem;display:flex;flex-direction:column;gap:0.45rem;">
+          <label class="ctrl-label" style="margin:0;color:#1D4ED8;">Upload Employee Photo (JPG/PNG/WEBP, max 5 MB)</label>
+          <input type="file" id="empPhotoFileInput" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+          <div style="display:flex;align-items:center;gap:0.55rem;">
+            <img id="empPhotoThumb" src="{{ initial_state.photo_url or '' }}" alt="Photo preview"
+                 style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:1px solid #CBD5E1;display:{{ 'block' if initial_state.photo_url else 'none' }};">
+            <div style="display:flex;gap:0.3rem;flex-wrap:wrap;">
+              <button type="button" id="useExistingPhotoBtn" class="btn btn-outline btn-sm" style="font-size:0.7rem;padding:0.2rem 0.45rem;">Use Profile Photo</button>
+              <button type="button" id="removePhotoBtn" class="btn btn-outline btn-sm" style="font-size:0.7rem;padding:0.2rem 0.45rem;">Remove</button>
+              <button type="button" id="resetPhotoPosBtn" class="btn btn-outline btn-sm" style="font-size:0.7rem;padding:0.2rem 0.45rem;">Reset Pos</button>
+            </div>
+          </div>
+          <div id="photoUploadStatus" style="font-size:0.72rem;color:#475569;"></div>
+        </div>
+        <div>
+          <label class="ctrl-label">Photo Mode</label>
+          <select name="photo_mode" id="photoModeSelect" class="form-control form-control-sm">
+            <option value="auto" {% if initial_state.photo_mode == 'auto' %}selected{% endif %}>Genuine Uploaded Photo</option>
+            <option value="monogram" {% if initial_state.photo_mode == 'monogram' %}selected{% endif %}>Monogram Crest</option>
+            <option value="none" {% if initial_state.photo_mode == 'none' %}selected{% endif %}>No Portrait</option>
+          </select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
+          <div>
+            <label class="ctrl-label">Position</label>
+            <select name="photo_position" id="photoPosSelect" class="form-control form-control-sm">
+              <option value="center" {% if initial_state.photo_position == 'center' %}selected{% endif %}>Center</option>
+              <option value="left" {% if initial_state.photo_position == 'left' %}selected{% endif %}>Left</option>
+              <option value="right" {% if initial_state.photo_position == 'right' %}selected{% endif %}>Right</option>
+            </select>
+          </div>
+          <div>
+            <label class="ctrl-label">Frame Shape</label>
+            <select name="photo_shape" id="photoShapeSelect" class="form-control form-control-sm">
+              <option value="circle" {% if initial_state.photo_shape == 'circle' %}selected{% endif %}>Circle</option>
+              <option value="square" {% if initial_state.photo_shape == 'square' %}selected{% endif %}>Square</option>
+              <option value="rounded" {% if initial_state.photo_shape == 'rounded' %}selected{% endif %}>Rounded</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="ctrl-label">Crop / Zoom: <span id="photoZoomVal">{{ initial_state.photo_zoom }}</span>x</label>
+          <input type="range" name="photo_zoom" id="photoZoomRange" min="1.0" max="1.8" step="0.05" value="{{ initial_state.photo_zoom }}" style="width:100%;">
+        </div>
+        <div>
+          <label class="ctrl-label">Frame Size: <span id="photoSizeVal">{{ initial_state.photo_size }}</span>x</label>
+          <input type="range" name="photo_size" id="photoSizeRange" min="0.7" max="1.35" step="0.05" value="{{ initial_state.photo_size }}" style="width:100%;">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
+          <div>
+            <label class="ctrl-label">Photo Move X</label>
+            <input type="range" name="photo_offset_x" id="photoOffXRange" min="-350" max="350" value="{{ initial_state.photo_offset_x }}" style="width:100%;">
+          </div>
+          <div>
+            <label class="ctrl-label">Photo Move Y</label>
+            <input type="range" name="photo_offset_y" id="photoOffYRange" min="-250" max="250" value="{{ initial_state.photo_offset_y }}" style="width:100%;">
+          </div>
+        </div>
+      </div>
+
+      <!-- Pane 5: Decorations, Background & Optional AI Assistant -->
+      <div class="studio-tab-pane" id="paneDecor">
+        <div class="ctrl-label">Add / Remove Decorations</div>
+        <div class="decor-check-grid" id="decorCheckGrid">
+          {% for d in all_decors %}
+          <label class="decor-check-item">
+            <input type="checkbox" class="decor-chk" value="{{ d.key }}" {% if d.key in initial_state.active_decors %}checked{% endif %}>
+            <span>{{ d.label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <div>
+          <label class="ctrl-label">Decoration Scale: <span id="decorScaleVal">{{ initial_state.decor_scale }}</span>x</label>
+          <input type="range" name="decor_scale" id="decorScaleRange" min="0.6" max="1.45" step="0.05" value="{{ initial_state.decor_scale }}" style="width:100%;">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
+          <div>
+            <label class="ctrl-label">Decor Move X</label>
+            <input type="range" name="decor_offset_x" id="decorOffXRange" min="-250" max="250" value="{{ initial_state.decor_offset_x }}" style="width:100%;">
+          </div>
+          <div>
+            <label class="ctrl-label">Decor Move Y</label>
+            <input type="range" name="decor_offset_y" id="decorOffYRange" min="-250" max="250" value="{{ initial_state.decor_offset_y }}" style="width:100%;">
+          </div>
+        </div>
+        <div>
+          <label class="ctrl-label">Background Color Override (optional)</label>
+          <div style="display:flex;gap:0.4rem;">
+            <input type="color" name="bg_color_override" id="bgColorInput" class="form-control form-control-sm" value="{{ initial_state.bg_color_override or '#142B5C' }}" disabled>
+            <label style="font-size:0.75rem;display:flex;align-items:center;gap:0.25rem;white-space:nowrap;">
+              <input type="checkbox" id="enableBgOverrideChk" {% if initial_state.bg_color_override %}checked{% endif %}> Custom BG
+            </label>
+          </div>
+        </div>
+        <div>
+          <label class="ctrl-label">Upload Custom Background (PNG/JPG)</label>
+          <input type="file" name="bg_image" class="form-control form-control-sm" accept="image/png,image/jpeg,image/webp">
+        </div>
+        <hr style="margin:0.35rem 0;">
+        <div>
+          <label class="ctrl-label">AI Prompt Assistant ({{ 'API Ready' if ai_configured else 'Template Engine' }})</label>
+          <textarea id="aiPromptBox" rows="2" class="form-control form-control-sm" placeholder="e.g. Move photo left, add balloons for Rahul..."></textarea>
+          <div style="display:flex;gap:0.4rem;margin-top:0.4rem;">
+            <button type="button" id="aiApplyBtn" class="btn btn-primary btn-sm" style="flex:1;">Apply AI Instruction</button>
+            <button type="button" id="regenSeedBtn" class="btn btn-outline btn-sm">Regenerate</button>
+          </div>
+          <div id="aiReplyNote" style="font-size:0.74rem;color:#475569;margin-top:0.35rem;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTRE PANEL: Large 4:5 Live Canvas Preview -->
+    <div class="studio-panel">
+      <div class="studio-panel-head">
+        <span>Live Poster Canvas (4:5 Portrait)</span>
+        <div style="display:flex;gap:0.4rem;">
+          <button type="button" id="refreshPreviewBtn" class="btn btn-outline btn-sm">Refresh</button>
+          <button type="button" id="downloadPngBtn" class="btn btn-primary btn-sm">Download PNG (2000×2500)</button>
+        </div>
+      </div>
+      <div class="canvas-stage">
+        <div class="canvas-frame">
+          <img id="studioPreviewImg" src="" alt="Birthday Poster Live Preview">
+          <div class="canvas-spinner" id="previewSpinner">Rendering Poster...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: Employee Auto-Fill, Targeting & Publish -->
+    <div class="studio-panel studio-right-panel">
+      <div class="studio-panel-head">
+        <span>Employee &amp; Publishing</span>
+      </div>
+      <div style="padding:0.9rem;display:flex;flex-direction:column;gap:0.75rem;">
+        <div>
+          <label class="ctrl-label">Select Employee (Auto-fill)</label>
+          <select name="employee_id" id="empSelect" class="form-control form-control-sm">
+            <option value="">-- Custom / Select Employee --</option>
+            {% for emp in employees %}
+            <option value="{{ emp.id }}"
+                    data-code="{{ emp.employee_id }}"
+                    data-name="{{ emp.full_name }}"
+                    data-dept="{{ emp.department.name if emp.department else '' }}"
+                    data-desig="{{ emp.designation or '' }}"
+                    data-photo="{{ emp_photos.get(emp.id, '') }}"
+                    {% if initial_state.employee_id == emp.id %}selected{% endif %}>
+              {{ emp.full_name }} ({{ emp.employee_id }})
+            </option>
+            {% endfor %}
+          </select>
+          <div id="empMetaBadge" style="margin-top:0.3rem;font-size:0.73rem;color:#475569;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:0.35rem 0.55rem;">
+            {% if selected_emp %}
+            ID: <strong>{{ selected_emp.employee_id }}</strong> • {{ selected_emp.department.name if selected_emp.department else 'N/A' }} • {{ selected_emp.designation or 'Employee' }}
+            {% else %}
+            Select an employee to auto-load ID, department, designation &amp; photo.
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Company Branding Controls -->
+        <div style="border:1px solid #E2E8F0;border-radius:10px;padding:0.65rem;background:#F8FAFC;display:flex;flex-direction:column;gap:0.45rem;">
+          <div style="font-size:0.78rem;font-weight:700;color:#142B5C;">Company Branding (Poster Only)</div>
+          <div>
+            <label class="ctrl-label">Company Logo (optional, PNG/JPG/WEBP)</label>
+            <input type="file" id="compLogoFileInput" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem;">
+            <div>
+              <label class="ctrl-label">Branding Position</label>
+              <select name="branding_position" id="brandingPosSelect" class="form-control form-control-sm">
+                <option value="top_center" {% if initial_state.branding_position == 'top_center' %}selected{% endif %}>Top Centre</option>
+                <option value="bottom_center" {% if initial_state.branding_position == 'bottom_center' %}selected{% endif %}>Bottom Centre</option>
+                <option value="bottom_left" {% if initial_state.branding_position == 'bottom_left' %}selected{% endif %}>Bottom Left</option>
+                <option value="bottom_right" {% if initial_state.branding_position == 'bottom_right' %}selected{% endif %}>Bottom Right</option>
+                <option value="custom" {% if initial_state.branding_position == 'custom' %}selected{% endif %}>Custom</option>
+              </select>
+            </div>
+            <div>
+              <label class="ctrl-label">Company Font</label>
+              <select name="company_font" id="companyFontSelect" class="form-control form-control-sm">
+                <option value="sans" {% if initial_state.company_font == 'sans' %}selected{% endif %}>Corporate Sans</option>
+                <option value="serif" {% if initial_state.company_font == 'serif' %}selected{% endif %}>Luxury Serif</option>
+                <option value="rounded" {% if initial_state.company_font == 'rounded' %}selected{% endif %}>Rounded</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.35rem;align-items:end;">
+            <div>
+              <label class="ctrl-label">Alignment</label>
+              <select name="company_align" id="companyAlignSelect" class="form-control form-control-sm">
+                <option value="center" {% if initial_state.company_align == 'center' %}selected{% endif %}>Center</option>
+                <option value="left" {% if initial_state.company_align == 'left' %}selected{% endif %}>Left</option>
+                <option value="right" {% if initial_state.company_align == 'right' %}selected{% endif %}>Right</option>
+              </select>
+            </div>
+            <div>
+              <label class="ctrl-label">Color</label>
+              <input type="color" name="company_color" id="companyColorInput" class="form-control form-control-sm" value="{{ initial_state.company_color }}">
+            </div>
+            <label style="font-size:0.74rem;display:flex;align-items:center;gap:0.25rem;">
+              <input type="checkbox" name="show_logo" id="showLogoChk" value="1" {% if initial_state.show_logo %}checked{% endif %}> Show Logo
+            </label>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem;">
+            <div>
+              <label class="ctrl-label">Logo Size: <span id="logoSizeVal">{{ initial_state.logo_size }}</span>x</label>
+              <input type="range" name="logo_size" id="logoSizeRange" min="0.5" max="1.6" step="0.05" value="{{ initial_state.logo_size }}" style="width:100%;">
+            </div>
+            <div>
+              <label class="ctrl-label">Co. Font Size: <span id="compFontSizeVal">{{ initial_state.company_font_size }}</span>px</label>
+              <input type="range" name="company_font_size" id="compFontSizeRange" min="20" max="50" value="{{ initial_state.company_font_size }}" style="width:100%;">
+            </div>
+          </div>
+          <div id="customBrandingWrap" style="display:{{ 'grid' if initial_state.branding_position == 'custom' else 'none' }};grid-template-columns:1fr 1fr;gap:0.4rem;">
+            <div>
+              <label class="ctrl-label">Brand X</label>
+              <input type="range" name="branding_offset_x" id="brandOffXRange" min="-450" max="450" value="{{ initial_state.branding_offset_x }}" style="width:100%;">
+            </div>
+            <div>
+              <label class="ctrl-label">Brand Y</label>
+              <input type="range" name="branding_offset_y" id="brandOffYRange" min="-150" max="1500" value="{{ initial_state.branding_offset_y }}" style="width:100%;">
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="ctrl-label">Target Audience</label>
+          <select name="recipient_scope" id="scopeSelect" class="form-control form-control-sm">
+            <option value="all">All Employees</option>
+            <option value="department">Specific Department</option>
+            <option value="individual">Birthday Employee Only</option>
+            <option value="selected">Selected Employees</option>
+          </select>
+        </div>
+        <div id="deptTargetWrap" style="display:none;">
+          <label class="ctrl-label">Target Department</label>
+          <select name="department_id" id="targetDeptSelect" class="form-control form-control-sm">
+            {% for d in departments %}
+            <option value="{{ d.id }}">{{ d.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div id="selectedEmpsWrap" style="display:none;">
+          <label class="ctrl-label">Select Recipients</label>
+          <select name="selected_employee_ids" id="selectedEmpsSelect" class="form-control form-control-sm" multiple size="4">
+            {% for emp in employees %}
+            <option value="{{ emp.id }}">{{ emp.full_name }} ({{ emp.employee_id }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div id="recipientCountBadge" style="font-size:0.75rem;color:#1D4ED8;background:#EAF1FF;padding:0.35rem 0.6rem;border-radius:8px;font-weight:600;">
+          Estimated Recipients: {{ total_employees }}
+        </div>
+        <label style="font-size:0.78rem;display:flex;align-items:center;gap:0.4rem;">
+          <input type="checkbox" name="send_email" value="1"> Also send birthday email notification
+        </label>
+        <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:0.5rem;padding-top:0.25rem;">
+          <button type="submit" id="saveDraftBtn" class="btn btn-outline btn-sm">Save Draft</button>
+          <button type="submit" id="publishBtn" class="btn btn-primary btn-sm">Approve &amp; Publish</button>
+        </div>
+
+        <hr style="margin:0.3rem 0;">
+        <div style="font-size:0.8rem;font-weight:700;color:#142B5C;">Recent Drafts &amp; Posters</div>
+        <div style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:0.4rem;">
+          {% for p in posters[:8] %}
+          <div style="border:1px solid #E2E8F0;border-radius:8px;padding:0.45rem 0.6rem;display:flex;justify-content:space-between;align-items:center;gap:0.4rem;font-size:0.76rem;">
+            <div style="min-width:0;">
+              <div style="font-weight:600;color:#1E293B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ p.employee_name }}</div>
+              <div style="color:#64748B;">{{ p.template_name }} • {{ p.status }}</div>
+            </div>
+            <div style="display:flex;gap:0.25rem;flex-shrink:0;">
+              <a href="{{ url_for('engagement.birthday_assistant', draft_id=p.id) }}" class="btn btn-outline btn-sm" style="padding:0.15rem 0.4rem;font-size:0.7rem;">Edit</a>
+              <a href="{{ url_for('engagement.view_birthday_poster', poster_id=p.id) }}" class="btn btn-outline btn-sm" style="padding:0.15rem 0.4rem;font-size:0.7rem;">View</a>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+
+<script>
+(function() {
+  const csrfToken = "{{ csrf_token() }}";
+  const form = document.getElementById("studioForm");
+  const previewImg = document.getElementById("studioPreviewImg");
+  const spinner = document.getElementById("previewSpinner");
+  let previewTimer = null;
+
+  // Undo / Redo Snapshot Stack
+  const historyStack = [];
+  let historyIdx = -1;
+  let isRestoring = false;
+
+  function readStateFromDOM() {
+    const decors = Array.from(document.querySelectorAll(".decor-chk:checked")).map(c => c.value);
+    document.getElementById("activeDecorsInput").value = JSON.stringify(decors);
+    return {
+      template_id: document.getElementById("tplIdInput").value,
+      template_name: document.getElementById("tplNameInput").value,
+      employee_id: document.getElementById("empSelect").value,
+      employee_name: document.getElementById("empNameInput").value,
+      department_name: document.getElementById("deptNameInput").value,
+      heading: document.getElementById("headingInput").value,
+      message: document.getElementById("msgInput").value,
+      company_name: document.getElementById("companyInput").value,
+      sender_name: document.getElementById("senderInput").value,
+      footer_message: document.getElementById("footerInput").value,
+      photo_url: document.getElementById("photoUrlInput").value,
+      logo_url: document.getElementById("logoUrlInput").value,
+      show_logo: document.getElementById("showLogoChk").checked,
+      logo_size: document.getElementById("logoSizeRange").value,
+      branding_position: document.getElementById("brandingPosSelect").value,
+      branding_offset_x: document.getElementById("brandOffXRange").value,
+      branding_offset_y: document.getElementById("brandOffYRange").value,
+      company_font: document.getElementById("companyFontSelect").value,
+      company_font_size: document.getElementById("compFontSizeRange").value,
+      company_color: document.getElementById("companyColorInput").value,
+      company_align: document.getElementById("companyAlignSelect").value,
+      bg_url: document.getElementById("bgUrlInput").value,
+      bg_color_override: document.getElementById("enableBgOverrideChk").checked ? document.getElementById("bgColorInput").value : "",
+      design_seed: document.getElementById("designSeedInput").value,
+      font_family: document.getElementById("fontFamilySelect").value,
+      text_align: document.getElementById("textAlignSelect").value,
+      text_bold: document.getElementById("textBoldChk").checked,
+      text_italic: document.getElementById("textItalicChk").checked,
+      name_color: document.getElementById("nameColorInput").value,
+      heading_color: document.getElementById("headingColorInput").value,
+      text_color: document.getElementById("textColorInput").value,
+      heading_size_px: document.getElementById("headSizeRange").value,
+      name_size_px: document.getElementById("nameSizeRange").value,
+      body_size_px: document.getElementById("bodySizeRange").value,
+      line_spacing: document.getElementById("lineSpaceRange").value,
+      text_offset_x: document.getElementById("textOffXRange").value,
+      text_offset_y: document.getElementById("textOffYRange").value,
+      photo_mode: document.getElementById("photoModeSelect").value,
+      photo_position: document.getElementById("photoPosSelect").value,
+      photo_shape: document.getElementById("photoShapeSelect").value,
+      photo_zoom: document.getElementById("photoZoomRange").value,
+      photo_size: document.getElementById("photoSizeRange").value,
+      photo_offset_x: document.getElementById("photoOffXRange").value,
+      photo_offset_y: document.getElementById("photoOffYRange").value,
+      decor_scale: document.getElementById("decorScaleRange").value,
+      decor_offset_x: document.getElementById("decorOffXRange").value,
+      decor_offset_y: document.getElementById("decorOffYRange").value,
+      show_heading: document.getElementById("showHeadingChk").checked,
+      show_photo: document.getElementById("showPhotoChk").checked,
+      show_name: document.getElementById("showNameChk").checked,
+      show_department: document.getElementById("showDeptChk").checked,
+      show_message: document.getElementById("showMsgChk").checked,
+      show_decorations: document.getElementById("showDecorChk").checked,
+      show_footer: document.getElementById("showFooterChk").checked,
+      active_decors: decors
+    };
+  }
+
+  function applyStateToDOM(s) {
+    isRestoring = true;
+    document.getElementById("tplIdInput").value = s.template_id || "02";
+    document.getElementById("tplNameInput").value = s.template_name || "Midnight Navy & Cake";
+    document.getElementById("activeTplBadge").textContent = s.template_id || "02";
+    document.getElementById("activeTplTitle").textContent = s.template_name || "Midnight Navy & Cake";
+    if (s.employee_id !== undefined) document.getElementById("empSelect").value = s.employee_id || "";
+    document.getElementById("empNameInput").value = s.employee_name || "";
+    document.getElementById("deptNameInput").value = s.department_name || "";
+    document.getElementById("headingInput").value = s.heading || "HAPPY BIRTHDAY!";
+    document.getElementById("msgInput").value = s.message || "";
+    document.getElementById("companyInput").value = s.company_name || "HRMS360";
+    document.getElementById("senderInput").value = s.sender_name || "HRMS360 Team";
+    document.getElementById("footerInput").value = s.footer_message || "";
+    document.getElementById("photoUrlInput").value = s.photo_url || "";
+    document.getElementById("logoUrlInput").value = s.logo_url || "";
+    document.getElementById("showLogoChk").checked = s.show_logo !== false;
+    document.getElementById("logoSizeRange").value = s.logo_size || 1.0;
+    document.getElementById("brandingPosSelect").value = s.branding_position || "top_center";
+    document.getElementById("brandOffXRange").value = s.branding_offset_x || 0;
+    document.getElementById("brandOffYRange").value = s.branding_offset_y || 0;
+    document.getElementById("companyFontSelect").value = s.company_font || "sans";
+    document.getElementById("compFontSizeRange").value = s.company_font_size || 32;
+    if (s.company_color) document.getElementById("companyColorInput").value = s.company_color;
+    document.getElementById("companyAlignSelect").value = s.company_align || "center";
+    document.getElementById("customBrandingWrap").style.display = (s.branding_position === "custom") ? "grid" : "none";
+    const thumb = document.getElementById("empPhotoThumb");
+    if (thumb) { thumb.src = s.photo_url || ""; thumb.style.display = s.photo_url ? "block" : "none"; }
+    document.getElementById("bgUrlInput").value = s.bg_url || "";
+    document.getElementById("designSeedInput").value = s.design_seed || 1;
+    document.getElementById("fontFamilySelect").value = s.font_family || "serif";
+    document.getElementById("textAlignSelect").value = s.text_align || "center";
+    document.getElementById("textBoldChk").checked = !!s.text_bold;
+    document.getElementById("textItalicChk").checked = !!s.text_italic;
+    if (s.name_color) document.getElementById("nameColorInput").value = s.name_color;
+    if (s.heading_color) document.getElementById("headingColorInput").value = s.heading_color;
+    if (s.text_color) document.getElementById("textColorInput").value = s.text_color;
+    document.getElementById("headSizeRange").value = s.heading_size_px || 96;
+    document.getElementById("nameSizeRange").value = s.name_size_px || 92;
+    document.getElementById("bodySizeRange").value = s.body_size_px || 44;
+    document.getElementById("lineSpaceRange").value = s.line_spacing || 1.35;
+    document.getElementById("textOffXRange").value = s.text_offset_x || 0;
+    document.getElementById("textOffYRange").value = s.text_offset_y || 0;
+    document.getElementById("photoModeSelect").value = s.photo_mode || "auto";
+    document.getElementById("photoPosSelect").value = s.photo_position || "center";
+    document.getElementById("photoShapeSelect").value = s.photo_shape || "circle";
+    document.getElementById("photoZoomRange").value = s.photo_zoom || 1.0;
+    document.getElementById("photoSizeRange").value = s.photo_size || 1.0;
+    document.getElementById("photoOffXRange").value = s.photo_offset_x || 0;
+    document.getElementById("photoOffYRange").value = s.photo_offset_y || 0;
+    document.getElementById("decorScaleRange").value = s.decor_scale || 1.0;
+    document.getElementById("decorOffXRange").value = s.decor_offset_x || 0;
+    document.getElementById("decorOffYRange").value = s.decor_offset_y || 0;
+    document.getElementById("showHeadingChk").checked = s.show_heading !== false;
+    document.getElementById("showPhotoChk").checked = s.show_photo !== false;
+    document.getElementById("showNameChk").checked = s.show_name !== false;
+    document.getElementById("showDeptChk").checked = s.show_department !== false;
+    document.getElementById("showMsgChk").checked = s.show_message !== false;
+    document.getElementById("showDecorChk").checked = s.show_decorations !== false;
+    document.getElementById("showFooterChk").checked = s.show_footer !== false;
+    const decs = Array.isArray(s.active_decors) ? s.active_decors : [];
+    document.querySelectorAll(".decor-chk").forEach(c => { c.checked = decs.includes(c.value); });
+    document.querySelectorAll(".mini-tpl-card").forEach(c => c.classList.toggle("active", c.dataset.id === s.template_id));
+    syncRangeLabels();
+    isRestoring = false;
+  }
+
+  function pushHistory() {
+    if (isRestoring) return;
+    const snap = JSON.stringify(readStateFromDOM());
+    if (historyIdx >= 0 && historyStack[historyIdx] === snap) return;
+    historyStack.splice(historyIdx + 1);
+    historyStack.push(snap);
+    historyIdx = historyStack.length - 1;
+    updateUndoRedoButtons();
+  }
+
+  function updateUndoRedoButtons() {
+    document.getElementById("undoBtn").disabled = historyIdx <= 0;
+    document.getElementById("redoBtn").disabled = historyIdx >= historyStack.length - 1;
+  }
+
+  function syncRangeLabels() {
+    document.getElementById("headSizeVal").textContent = document.getElementById("headSizeRange").value;
+    document.getElementById("nameSizeVal").textContent = document.getElementById("nameSizeRange").value;
+    document.getElementById("bodySizeVal").textContent = document.getElementById("bodySizeRange").value;
+    document.getElementById("lineSpaceVal").textContent = document.getElementById("lineSpaceRange").value;
+    document.getElementById("photoZoomVal").textContent = document.getElementById("photoZoomRange").value;
+    document.getElementById("photoSizeVal").textContent = document.getElementById("photoSizeRange").value;
+    document.getElementById("decorScaleVal").textContent = document.getElementById("decorScaleRange").value;
+    document.getElementById("logoSizeVal").textContent = document.getElementById("logoSizeRange").value;
+    document.getElementById("compFontSizeVal").textContent = document.getElementById("compFontSizeRange").value;
+  }
+
+  async function refreshPreview() {
+    syncRangeLabels();
+    spinner.classList.add("show");
+    try {
+      const resp = await fetch("{{ url_for('engagement.birthday_assistant_preview') }}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify(readStateFromDOM())
+      });
+      if (resp.ok) {
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        previewImg.src = url;
+      }
+    } finally {
+      spinner.classList.remove("show");
+    }
+  }
+
+  function schedulePreview(saveHist = true) {
+    if (saveHist) pushHistory();
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(refreshPreview, 220);
+  }
+
+  // Tabs switching
+  document.querySelectorAll(".studio-tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".studio-tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".studio-tab-pane").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.pane).classList.add("active");
+    });
+  });
+
+  // Mini template search & switch
+  document.getElementById("miniTplSearch").addEventListener("input", e => {
+    const q = (e.target.value || "").toLowerCase();
+    document.querySelectorAll(".mini-tpl-card").forEach(c => {
+      const match = !q || c.dataset.name.toLowerCase().includes(q) || c.dataset.id.includes(q);
+      c.style.display = match ? "block" : "none";
+    });
+  });
+  document.querySelectorAll(".mini-tpl-card").forEach(card => {
+    card.addEventListener("click", () => {
+      const decs = JSON.parse(card.dataset.decors || "[]");
+      document.getElementById("tplIdInput").value = card.dataset.id;
+      document.getElementById("tplNameInput").value = card.dataset.name;
+      document.getElementById("activeTplBadge").textContent = card.dataset.id;
+      document.getElementById("activeTplTitle").textContent = card.dataset.name;
+      document.getElementById("nameColorInput").value = card.dataset.accent;
+      document.getElementById("headingColorInput").value = card.dataset.heading;
+      document.getElementById("textColorInput").value = card.dataset.text;
+      document.getElementById("fontFamilySelect").value = card.dataset.font;
+      document.querySelectorAll(".decor-chk").forEach(chk => { chk.checked = decs.includes(chk.value); });
+      document.querySelectorAll(".mini-tpl-card").forEach(c => c.classList.remove("active"));
+      card.classList.add("active");
+      schedulePreview(true);
+    });
+  });
+
+  // Employee auto-fill & Recipient Count
+  const deptCounts = {{ dept_counts|tojson }};
+  const totalEmployees = {{ total_employees }};
+  function updateRecipientCount() {
+    const scope = document.getElementById("scopeSelect").value;
+    let cnt = totalEmployees;
+    if (scope === "department") {
+      const did = document.getElementById("targetDeptSelect").value;
+      cnt = deptCounts[did] || 0;
+    } else if (scope === "individual") {
+      cnt = document.getElementById("empSelect").value ? 1 : 0;
+    } else if (scope === "selected") {
+      cnt = document.getElementById("selectedEmpsSelect").selectedOptions.length;
+    }
+    document.getElementById("recipientCountBadge").textContent = "Estimated Recipients: " + cnt;
+  }
+
+  document.getElementById("empSelect").addEventListener("change", e => {
+    const opt = e.target.selectedOptions[0];
+    if (opt && opt.value) {
+      document.getElementById("empNameInput").value = opt.dataset.name || "";
+      document.getElementById("deptNameInput").value = opt.dataset.dept || "";
+      const pUrl = opt.dataset.photo || "";
+      document.getElementById("photoUrlInput").value = pUrl;
+      const thumb = document.getElementById("empPhotoThumb");
+      thumb.src = pUrl;
+      thumb.style.display = pUrl ? "block" : "none";
+      document.getElementById("photoModeSelect").value = "auto";
+      document.getElementById("empMetaBadge").innerHTML = "ID: <strong>" + (opt.dataset.code || "") + "</strong> • " + (opt.dataset.dept || "N/A") + " • " + (opt.dataset.desig || "Employee");
+      if (!document.getElementById("msgInput").value.trim()) {
+        document.getElementById("msgInput").value = "Dear " + opt.dataset.name + ",\n\nWishing you joy, good health, and continued success ahead!";
+      }
+      updateRecipientCount();
+      schedulePreview(true);
+    }
+  });
+
+  // Upload Employee Photo (5MB, JPG/JPEG/PNG/WEBP)
+  document.getElementById("empPhotoFileInput").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const statusEl = document.getElementById("photoUploadStatus");
+    if (file.size > 5 * 1024 * 1024) {
+      statusEl.textContent = "Error: File exceeds 5 MB limit.";
+      return;
+    }
+    statusEl.textContent = "Uploading photo...";
+    const fd = new FormData();
+    fd.append("photo", file);
+    const resp = await fetch("{{ url_for('engagement.birthday_assistant_upload_photo') }}", {
+      method: "POST",
+      headers: { "X-CSRFToken": csrfToken },
+      body: fd
+    });
+    const data = await resp.json();
+    if (resp.ok && data.photo_url) {
+      document.getElementById("photoUrlInput").value = data.photo_url;
+      document.getElementById("photoModeSelect").value = "auto";
+      const thumb = document.getElementById("empPhotoThumb");
+      thumb.src = data.photo_url;
+      thumb.style.display = "block";
+      statusEl.textContent = "Photo uploaded and applied.";
+      schedulePreview(true);
+    } else {
+      statusEl.textContent = data.message || "Upload failed.";
+    }
+  });
+
+  document.getElementById("useExistingPhotoBtn").addEventListener("click", () => {
+    const opt = document.getElementById("empSelect").selectedOptions[0];
+    const pUrl = opt ? (opt.dataset.photo || "") : "";
+    document.getElementById("photoUrlInput").value = pUrl;
+    document.getElementById("photoModeSelect").value = "auto";
+    const thumb = document.getElementById("empPhotoThumb");
+    thumb.src = pUrl;
+    thumb.style.display = pUrl ? "block" : "none";
+    document.getElementById("photoUploadStatus").textContent = pUrl ? "Loaded employee profile photo." : "No saved profile photo for selected employee.";
+    schedulePreview(true);
+  });
+
+  document.getElementById("removePhotoBtn").addEventListener("click", () => {
+    document.getElementById("photoUrlInput").value = "";
+    document.getElementById("photoModeSelect").value = "none";
+    document.getElementById("empPhotoThumb").style.display = "none";
+    document.getElementById("photoUploadStatus").textContent = "Photo removed from poster.";
+    schedulePreview(true);
+  });
+
+  document.getElementById("resetPhotoPosBtn").addEventListener("click", () => {
+    document.getElementById("photoPosSelect").value = "center";
+    document.getElementById("photoZoomRange").value = "1.0";
+    document.getElementById("photoSizeRange").value = "1.0";
+    document.getElementById("photoOffXRange").value = "0";
+    document.getElementById("photoOffYRange").value = "0";
+    schedulePreview(true);
+  });
+
+  // Upload Optional Company Logo
+  document.getElementById("compLogoFileInput").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("logo", file);
+    const resp = await fetch("{{ url_for('engagement.birthday_assistant_upload_logo') }}", {
+      method: "POST",
+      headers: { "X-CSRFToken": csrfToken },
+      body: fd
+    });
+    const data = await resp.json();
+    if (resp.ok && data.logo_url) {
+      document.getElementById("logoUrlInput").value = data.logo_url;
+      document.getElementById("showLogoChk").checked = true;
+      schedulePreview(true);
+    }
+  });
+
+  document.getElementById("brandingPosSelect").addEventListener("change", e => {
+    document.getElementById("customBrandingWrap").style.display = e.target.value === "custom" ? "grid" : "none";
+  });
+
+  document.getElementById("scopeSelect").addEventListener("change", e => {
+    document.getElementById("deptTargetWrap").style.display = e.target.value === "department" ? "block" : "none";
+    document.getElementById("selectedEmpsWrap").style.display = e.target.value === "selected" ? "block" : "none";
+    updateRecipientCount();
+  });
+  document.getElementById("targetDeptSelect").addEventListener("change", updateRecipientCount);
+  document.getElementById("selectedEmpsSelect").addEventListener("change", updateRecipientCount);
+
+  document.getElementById("enableBgOverrideChk").addEventListener("change", e => {
+    document.getElementById("bgColorInput").disabled = !e.target.checked;
+    schedulePreview(true);
+  });
+
+  // Bind all form inputs to live preview
+  form.querySelectorAll("input, select, textarea").forEach(el => {
+    if (["empSelect", "miniTplSearch", "aiPromptBox"].includes(el.id)) return;
+    el.addEventListener("input", () => schedulePreview(true));
+    el.addEventListener("change", () => schedulePreview(true));
+  });
+
+  // Undo / Redo / Reset
+  document.getElementById("undoBtn").addEventListener("click", () => {
+    if (historyIdx > 0) {
+      historyIdx--;
+      applyStateToDOM(JSON.parse(historyStack[historyIdx]));
+      updateUndoRedoButtons();
+      refreshPreview();
+    }
+  });
+  document.getElementById("redoBtn").addEventListener("click", () => {
+    if (historyIdx < historyStack.length - 1) {
+      historyIdx++;
+      applyStateToDOM(JSON.parse(historyStack[historyIdx]));
+      updateUndoRedoButtons();
+      refreshPreview();
+    }
+  });
+  document.getElementById("resetBtn").addEventListener("click", () => {
+    if (historyStack.length > 0) {
+      applyStateToDOM(JSON.parse(historyStack[0]));
+      pushHistory();
+      refreshPreview();
+    }
+  });
+
+  document.getElementById("refreshPreviewBtn").addEventListener("click", refreshPreview);
+  document.getElementById("regenSeedBtn").addEventListener("click", () => {
+    const seedEl = document.getElementById("designSeedInput");
+    seedEl.value = parseInt(seedEl.value || "1", 10) + 1;
+    schedulePreview(true);
+  });
+
+  // AI Prompt Assistant
+  document.getElementById("aiApplyBtn").addEventListener("click", async () => {
+    const prompt = (document.getElementById("aiPromptBox").value || "").trim();
+    if (!prompt) return;
+    const resp = await fetch("{{ url_for('engagement.birthday_assistant_chat') }}", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+      body: JSON.stringify({ prompt, state: readStateFromDOM(), use_ai: true })
+    });
+    const data = await resp.json();
+    if (data.status === "ok" && data.poster_state) {
+      applyStateToDOM(data.poster_state);
+      pushHistory();
+      refreshPreview();
+      document.getElementById("aiReplyNote").textContent = (data.reply || "").replace(/\*\*/g, "");
+    }
+  });
+
+  // Download 2000x2500 PNG
+  document.getElementById("downloadPngBtn").addEventListener("click", async () => {
+    const resp = await fetch("{{ url_for('engagement.birthday_assistant_download') }}", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+      body: JSON.stringify(readStateFromDOM())
+    });
+    if (!resp.ok) return;
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "hrms360_birthday_poster_2000x2500.png";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  // Draft vs Publish submit action
+  document.getElementById("saveDraftBtn").addEventListener("click", () => {
+    document.getElementById("formActionInput").value = "draft";
+  });
+  document.getElementById("publishBtn").addEventListener("click", () => {
+    document.getElementById("formActionInput").value = "publish";
+  });
+  form.addEventListener("submit", () => {
+    const decors = Array.from(document.querySelectorAll(".decor-chk:checked")).map(c => c.value);
+    document.getElementById("activeDecorsInput").value = JSON.stringify(decors);
+  });
+
+  // Initialize history & render first preview
+  pushHistory();
+  refreshPreview();
+})();
+</script>
+{% endblock %}

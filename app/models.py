@@ -251,6 +251,11 @@ class User(UserMixin, db.Model):
             return True
         return False
 
+    @property
+    def avatar_url(self) -> str:
+        from app.utils.avatar_service import get_user_avatar_url
+        return get_user_avatar_url(self)
+
     def to_dict(self):
         return {
             "id": self.id,
@@ -292,6 +297,11 @@ class Employee(db.Model):
 
     def __repr__(self):
         return f"<Employee {self.employee_id} {self.full_name}>"
+
+    @property
+    def avatar_url(self) -> str:
+        from app.utils.avatar_service import get_employee_avatar_url
+        return get_employee_avatar_url(self)
 
     @property
     def joining_calendar_year(self):
@@ -1760,3 +1770,24 @@ class BirthdayEmailLog(db.Model):
     error_message = Column(Text, nullable=True)
     sent_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     sent_at = Column(DateTime, default=utcnow, nullable=False)
+
+
+class BirthdayPoster(db.Model):
+    __tablename__ = "birthday_posters"
+
+    id = Column(Integer, primary_key=True)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="SET NULL"), nullable=True, index=True)
+    employee_name = Column(String(120), nullable=False)
+    department_name = Column(String(120), nullable=True)
+    template_name = Column(String(80), nullable=False, default="Corporate Blue & Gold")
+    heading = Column(String(200), nullable=False, default="Happy Birthday!")
+    message = Column(Text, nullable=False)
+    company_name = Column(String(160), nullable=True)
+    sender_name = Column(String(120), nullable=True, default="HR Department")
+    footer_message = Column(String(255), nullable=True)
+    recipient_scope = Column(String(30), nullable=False, default="all")  # all, department, individual, selected
+    recipient_count = Column(Integer, nullable=False, default=0)
+    status = Column(String(30), nullable=False, default="Published", index=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    published_at = Column(DateTime, default=utcnow, nullable=True)

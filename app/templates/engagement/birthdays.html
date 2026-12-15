@@ -1,58 +1,332 @@
 {% extends "base.html" %}
-{% block title %}Upcoming Birthdays | HRMS360{% endblock %}
-{% block topbar_title %}Upcoming Birthdays (Next 3 Months){% endblock %}
-
-{% block breadcrumbs %}
-<nav class="breadcrumb">
-  <i data-lucide="home" style="width:13px;height:13px;"></i>
-  <span class="breadcrumb-sep">/</span>
-  <span class="breadcrumb-current">Birthdays</span>
-</nav>
-{% endblock %}
+{% block title %}Birthday Celebrations | HRMS360{% endblock %}
+{% block page_title %}Birthdays{% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <div class="page-header-text">
-    <h1><i data-lucide="cake" style="color:var(--blue);"></i> <span>Upcoming Birthdays (Next 90 Days)</span></h1>
-    <p>Celebrate colleagues across HRMS360 with upcoming birthdays over the next three months.</p>
-  </div>
-  {% if current_user.is_hr_or_admin %}
-  <a href="{{ url_for('engagement.birthday_templates') }}" class="btn btn-primary">
-    <i data-lucide="sparkles"></i><span>Manage Birthday Templates</span>
-  </a>
-  {% endif %}
-</div>
+<style>
+  .bday-page { background: #F4F7FC; }
+  .bday-banner {
+    background: linear-gradient(135deg, #EAF1FF 0%, #DCE8FF 100%);
+    border: 1px solid #DCE6F5;
+    border-radius: 14px;
+    padding: 1.15rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+  }
+  .bday-banner-left { display: flex; align-items: center; gap: 1.15rem; }
+  .bday-gift-icon {
+    width: 52px; height: 52px; border-radius: 12px;
+    background: #FFFFFF; border: 1px solid #DCE6F5;
+    display: flex; align-items: center; justify-content: center;
+    color: #2563EB; flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.1);
+  }
+  .bday-banner-sep { width: 1px; height: 38px; background: #BFDBFE; }
+  .bday-banner-title { margin: 0; font-size: 1.35rem; font-weight: 700; color: #142B5C; }
+  .bday-banner-sub { margin: 0.15rem 0 0; font-size: 0.88rem; color: #475569; }
+  .bday-banner-right { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+  .bday-month-pill {
+    background: #FFFFFF; border: 1px solid #DCE6F5; border-radius: 10px;
+    padding: 0.45rem 0.9rem; display: flex; align-items: center; gap: 0.5rem;
+  }
+  .bday-summary-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem; margin-bottom: 1.25rem;
+  }
+  .bday-summary-card {
+    background: #FFFFFF; border: 1px solid #DCE6F5; border-radius: 12px;
+    padding: 1rem 1.25rem; display: flex; align-items: center; gap: 1rem;
+    box-shadow: 0 1px 3px rgba(20, 43, 92, 0.04);
+  }
+  .bday-summary-icon {
+    width: 46px; height: 46px; border-radius: 12px; background: #EAF1FF;
+    color: #2563EB; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .bday-main-grid {
+    display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 1.25rem; align-items: start; margin-bottom: 1.25rem;
+  }
+  .bday-today-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem;
+  }
+  .bday-emp-card {
+    background: #FFFFFF; border: 1px solid #DCE6F5; border-radius: 12px;
+    padding: 1.25rem 1rem; text-align: center;
+    display: flex; flex-direction: column; align-items: center;
+    box-shadow: 0 1px 3px rgba(20, 43, 92, 0.04);
+  }
+  .bday-avatar-lg {
+    width: 72px; height: 72px; border-radius: 50%; object-fit: cover;
+    border: 3px solid #EAF1FF; margin-bottom: 0.75rem;
+    background: #EAF1FF; color: #2563EB;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 1.35rem;
+  }
+  .bday-avatar-sm {
+    width: 34px; height: 34px; border-radius: 50%; object-fit: cover;
+    background: #EAF1FF; color: #2563EB; font-weight: 700; font-size: 0.8rem;
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .bday-cal-cell {
+    padding: 0.45rem 0.25rem; text-align: center; border-radius: 50%;
+    width: 34px; height: 34px; line-height: 22px; margin: 0 auto; font-size: 0.84rem;
+  }
+  .bday-cal-today { background: #2563EB; color: #FFFFFF; font-weight: 700; }
+  .bday-cal-has { background: #EAF1FF; color: #2563EB; font-weight: 700; cursor: pointer; border: 1px solid #BFDBFE; }
+  @media (max-width: 1024px) {
+    .bday-main-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 768px) {
+    .bday-summary-grid, .bday-today-grid { grid-template-columns: 1fr; }
+    .bday-banner-sep { display: none; }
+  }
+</style>
 
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:1.25rem;">
-  {% for item in upcoming %}
-  {% set emp = item.employee %}
-  <div class="card">
-    <div class="card-body" style="display:flex;align-items:center;gap:1rem;">
-      {% if item.avatar_url %}
-      <img src="{{ item.avatar_url }}" alt="{{ emp.full_name }}" style="width:52px;height:52px;border-radius:14px;object-fit:cover;"/>
-      {% else %}
-      <div style="width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#1E50D4,#00C4D8);color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.25rem;flex-shrink:0;">
-        {{ emp.full_name[0].upper() }}
+<div class="bday-page">
+  <!-- 1. Header Banner -->
+  <div class="bday-banner">
+    <div class="bday-banner-left">
+      <div class="bday-gift-icon">
+        <i data-lucide="gift" style="width:26px;height:26px;"></i>
       </div>
-      {% endif %}
-      <div style="flex:1;">
-        <div style="font-weight:700;color:var(--navy);font-size:0.98rem;">{{ emp.full_name }}</div>
-        <div style="font-size:0.8rem;color:var(--text-muted);">{{ item.designation }} &bull; {{ item.department }}</div>
-        <div style="margin-top:0.4rem;display:flex;align-items:center;gap:0.45rem;">
-          <span class="badge badge-info">{{ item.birthday_date.strftime('%d %b') }}</span>
-          <span class="badge badge-{{ 'success' if item.days_until == 0 else 'secondary' }}">
-            {{ 'Today!' if item.days_until == 0 else 'In ' ~ item.days_until ~ ' days' }}
-          </span>
+      <div class="bday-banner-sep"></div>
+      <div>
+        <h2 class="bday-banner-title">Birthday Celebrations</h2>
+        <p class="bday-banner-sub">Let's make our colleagues feel special!</p>
+      </div>
+    </div>
+    <div class="bday-banner-right">
+      <div class="bday-month-pill">
+        <i data-lucide="calendar" style="width:18px;height:18px;color:#2563EB;"></i>
+        <div>
+          <div style="font-size:0.72rem;color:#64748B;line-height:1;">This Month</div>
+          <div style="font-size:1.05rem;font-weight:700;color:#142B5C;">{{ month_birthdays|length }}</div>
         </div>
       </div>
+      {% if current_user.is_hr_or_admin %}
+      <a href="{{ url_for('engagement.birthday_gallery') }}" class="btn btn-primary btn-sm" style="display:inline-flex;align-items:center;gap:0.4rem;border-radius:8px;background:#1D4ED8;border-color:#1D4ED8;">
+        <i data-lucide="grid" style="width:15px;height:15px;"></i> 20 Poster Gallery
+      </a>
+      <a href="{{ url_for('engagement.birthday_assistant') }}" class="btn btn-primary btn-sm" style="display:inline-flex;align-items:center;gap:0.4rem;border-radius:8px;">
+        <i data-lucide="wand-2" style="width:15px;height:15px;"></i> Poster Studio
+      </a>
+      <a href="{{ url_for('engagement.birthday_posters') }}" class="btn btn-primary btn-sm" style="display:inline-flex;align-items:center;gap:0.4rem;border-radius:8px;">
+        <i data-lucide="sparkles" style="width:15px;height:15px;"></i> Create Birthday Poster
+      </a>
+      <a href="{{ url_for('engagement.birthday_templates') }}" class="btn btn-primary btn-sm" style="display:inline-flex;align-items:center;gap:0.4rem;border-radius:8px;">
+        <i data-lucide="layout-template" style="width:15px;height:15px;"></i> Manage Birthday Templates
+      </a>
+      <a href="{{ url_for('engagement.birthday_email_history') }}" class="btn btn-primary btn-sm" style="display:inline-flex;align-items:center;gap:0.4rem;border-radius:8px;">
+        <i data-lucide="mail" style="width:15px;height:15px;"></i> Birthday Emails
+      </a>
+      {% endif %}
     </div>
   </div>
-  {% else %}
-  <div class="card" style="grid-column:1 / -1;">
-    <div class="card-body" style="text-align:center;padding:2.5rem;color:var(--text-muted);">
-      No employee birthdays fall within the next 3 months.
+
+  <!-- 2. Three Summary Cards -->
+  <div class="bday-summary-grid">
+    <div class="bday-summary-card">
+      <div class="bday-summary-icon"><i data-lucide="cake" style="width:22px;height:22px;"></i></div>
+      <div>
+        <div style="font-size:0.82rem;color:#64748B;font-weight:500;">Today's Birthdays</div>
+        <div style="font-size:1.6rem;font-weight:700;color:#2563EB;line-height:1.2;">{{ today_birthdays|length }}</div>
+      </div>
+    </div>
+    <div class="bday-summary-card">
+      <div class="bday-summary-icon"><i data-lucide="calendar-days" style="width:22px;height:22px;"></i></div>
+      <div>
+        <div style="font-size:0.82rem;color:#64748B;font-weight:500;">Upcoming Birthdays</div>
+        <div style="font-size:1.6rem;font-weight:700;color:#2563EB;line-height:1.2;">{{ upcoming|length }}</div>
+      </div>
+    </div>
+    <div class="bday-summary-card">
+      <div class="bday-summary-icon"><i data-lucide="users" style="width:22px;height:22px;"></i></div>
+      <div>
+        <div style="font-size:0.82rem;color:#64748B;font-weight:500;">Total Birthdays This Month</div>
+        <div style="font-size:1.6rem;font-weight:700;color:#2563EB;line-height:1.2;">{{ month_birthdays|length }}</div>
+      </div>
     </div>
   </div>
-  {% endfor %}
+
+  <!-- 3. Two-Column Main Section: Today's Birthdays (Left) + Monthly Calendar (Right) -->
+  <div class="bday-main-grid">
+    <!-- Left: Today's Birthdays -->
+    <div class="card" style="border:1px solid #DCE6F5;border-radius:12px;">
+      <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;color:#142B5C;display:flex;align-items:center;gap:0.5rem;">
+          <i data-lucide="cake" style="width:18px;height:18px;color:#2563EB;"></i> Today's Birthdays
+        </h3>
+        <a href="{{ url_for('engagement.birthdays', view='all') }}" style="font-size:0.84rem;font-weight:600;color:#2563EB;text-decoration:none;">View All &rarr;</a>
+      </div>
+      <div class="card-body">
+        {% if today_birthdays %}
+        <div class="bday-today-grid">
+          {% for item in today_birthdays %}
+          <div class="bday-emp-card">
+            {% if item.avatar_url %}
+              <img src="{{ item.avatar_url }}" alt="{{ item.employee.full_name }}" class="bday-avatar-lg"/>
+            {% else %}
+              <div class="bday-avatar-lg">{{ (item.employee.full_name or 'E')[0]|upper }}</div>
+            {% endif %}
+            <div style="font-weight:700;font-size:1rem;color:#142B5C;">{{ item.employee.full_name }}</div>
+            <div style="font-size:0.83rem;color:#64748B;margin-top:0.15rem;">{{ item.department }}</div>
+            <div style="font-size:0.82rem;color:#475569;margin-top:0.35rem;display:flex;align-items:center;gap:0.35rem;">
+              <i data-lucide="briefcase" style="width:13px;height:13px;color:#64748B;"></i> {{ item.designation }}
+            </div>
+            <div style="font-size:0.82rem;color:#475569;margin:0.25rem 0 0.85rem;display:flex;align-items:center;gap:0.35rem;">
+              <i data-lucide="calendar" style="width:13px;height:13px;color:#64748B;"></i> {{ item.birthday_date.strftime('%b %d') }}
+            </div>
+            {% if current_user.is_hr_or_admin %}
+            <a href="{{ url_for('engagement.birthday_posters', employee_id=item.employee.id) }}" class="btn btn-primary btn-sm" style="width:100%;display:inline-flex;align-items:center;justify-content:center;gap:0.4rem;border-radius:8px;">
+              <i data-lucide="gift" style="width:14px;height:14px;"></i> Send Wishes
+            </a>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div style="text-align:center;padding:2rem 1rem;color:#64748B;">
+          <i data-lucide="calendar-heart" style="width:32px;height:32px;color:#93C5FD;margin-bottom:0.5rem;"></i>
+          <div style="font-weight:600;color:#142B5C;">No birthdays today</div>
+          <div style="font-size:0.85rem;margin-top:0.25rem;">Check out the upcoming celebrations below!</div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Right: Monthly Birthday Calendar -->
+    <div class="card" style="border:1px solid #DCE6F5;border-radius:12px;">
+      <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;color:#142B5C;display:flex;align-items:center;gap:0.5rem;">
+          <i data-lucide="calendar" style="width:18px;height:18px;color:#2563EB;"></i> Monthly Birthday Calendar
+        </h3>
+        <div style="display:flex;gap:0.35rem;">
+          <a href="{{ url_for('engagement.birthdays', year=prev_year, month=prev_month) }}" class="btn btn-outline btn-sm" style="border-radius:50%;width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;" title="Previous Month">&lsaquo;</a>
+          <a href="{{ url_for('engagement.birthdays', year=next_year, month=next_month) }}" class="btn btn-outline btn-sm" style="border-radius:50%;width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;" title="Next Month">&rsaquo;</a>
+        </div>
+      </div>
+      <div class="card-body">
+        <div style="text-align:center;font-weight:700;color:#142B5C;margin-bottom:0.75rem;">{{ cal_month_name }} {{ cal_year }}</div>
+        <table style="width:100%;border-collapse:collapse;text-align:center;">
+          <thead>
+            <tr style="color:#64748B;font-size:0.78rem;">
+              <th style="padding-bottom:0.5rem;">Sun</th><th style="padding-bottom:0.5rem;">Mon</th><th style="padding-bottom:0.5rem;">Tue</th><th style="padding-bottom:0.5rem;">Wed</th><th style="padding-bottom:0.5rem;">Thu</th><th style="padding-bottom:0.5rem;">Fri</th><th style="padding-bottom:0.5rem;">Sat</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for week in cal_weeks %}
+            <tr>
+              {% for d in week %}
+              {% set in_month = (d.month == cal_month) %}
+              {% set is_today = (d == today) %}
+              {% set has_bday = (in_month and d.day in bday_by_day) %}
+              <td style="padding:0.2rem;">
+                {% if has_bday %}
+                <div class="bday-cal-cell {% if is_today %}bday-cal-today{% else %}bday-cal-has{% endif %}"
+                     onclick="showDayBirthdays({{ d.day }})" title="View birthdays on {{ cal_month_name }} {{ d.day }}">
+                  {{ d.day }}
+                </div>
+                {% else %}
+                <div class="bday-cal-cell {% if is_today %}bday-cal-today{% endif %}" style="{% if not in_month %}color:#CBD5E1;{% else %}color:#334155;{% endif %}">
+                  {{ d.day }}
+                </div>
+                {% endif %}
+              </td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div id="calSelectedDayBox" style="display:none;margin-top:0.9rem;padding:0.75rem;background:#F4F7FC;border:1px solid #DCE6F5;border-radius:8px;font-size:0.84rem;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Upcoming Birthdays Table -->
+  <div class="card" style="border:1px solid #DCE6F5;border-radius:12px;">
+    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+      <h3 style="margin:0;color:#142B5C;display:flex;align-items:center;gap:0.5rem;">
+        <i data-lucide="users" style="width:18px;height:18px;color:#2563EB;"></i> Upcoming Birthdays
+      </h3>
+      {% if not view_all %}
+      <a href="{{ url_for('engagement.birthdays', view='all') }}" style="font-size:0.84rem;font-weight:600;color:#2563EB;text-decoration:none;">View All &rarr;</a>
+      {% else %}
+      <a href="{{ url_for('engagement.birthdays') }}" style="font-size:0.84rem;font-weight:600;color:#2563EB;text-decoration:none;">Next 90 Days</a>
+      {% endif %}
+    </div>
+    <div class="card-body table-responsive" style="padding:0;">
+      <table class="table" style="margin:0;">
+        <thead>
+          <tr style="background:#EAF1FF;">
+            <th style="color:#142B5C;">Employee</th>
+            <th style="color:#142B5C;">Department</th>
+            <th style="color:#142B5C;">Designation</th>
+            <th style="color:#142B5C;">Birthday Date</th>
+            <th style="color:#142B5C;">Days Remaining</th>
+            {% if current_user.is_hr_or_admin %}<th style="color:#142B5C;">Action</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in upcoming %}
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:0.6rem;">
+                {% if item.avatar_url %}
+                  <img src="{{ item.avatar_url }}" alt="{{ item.employee.full_name }}" class="bday-avatar-sm"/>
+                {% else %}
+                  <span class="bday-avatar-sm">{{ (item.employee.full_name or 'E')[0]|upper }}</span>
+                {% endif %}
+                <strong style="color:#142B5C;">{{ item.employee.full_name }}</strong>
+              </div>
+            </td>
+            <td>{{ item.department }}</td>
+            <td>{{ item.designation }}</td>
+            <td>{{ item.birthday_date.strftime('%b %d, %Y') }}</td>
+            <td>
+              <span style="background:#EAF1FF;color:#2563EB;padding:0.25rem 0.65rem;border-radius:999px;font-size:0.78rem;font-weight:600;">
+                {% if item.days_until == 0 %}Today!{% else %}In {{ item.days_until }} day{{ 's' if item.days_until != 1 else '' }}{% endif %}
+              </span>
+            </td>
+            {% if current_user.is_hr_or_admin %}
+            <td>
+              <a href="{{ url_for('engagement.birthday_posters', employee_id=item.employee.id) }}" class="btn btn-outline btn-sm" style="border-color:#2563EB;color:#2563EB;display:inline-flex;align-items:center;gap:0.35rem;border-radius:8px;">
+                <i data-lucide="gift" style="width:14px;height:14px;"></i> Send Wishes
+              </a>
+            </td>
+            {% endif %}
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" style="text-align:center;color:#64748B;padding:2rem;">No upcoming birthdays in this period.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+var _bdayByDay = {{ bday_by_day|tojson }};
+var _calMonthName = {{ cal_month_name|tojson }};
+function showDayBirthdays(day) {
+  var box = document.getElementById('calSelectedDayBox');
+  if (!box) return;
+  var list = _bdayByDay[String(day)] || _bdayByDay[day] || [];
+  if (!list.length) { box.style.display = 'none'; return; }
+  var html = '<strong style="color:#142B5C;">' + _calMonthName + ' ' + day + ' Birthdays:</strong><ul style="margin:0.4rem 0 0;padding-left:1.1rem;">';
+  list.forEach(function (e) {
+    html += '<li><strong>' + e.name + '</strong> (' + e.department + ') &mdash; <a href="' + e.poster_url + '" style="color:#2563EB;font-weight:600;">Send Wishes</a></li>';
+  });
+  html += '</ul>';
+  box.innerHTML = html;
+  box.style.display = 'block';
+}
+</script>
 {% endblock %}

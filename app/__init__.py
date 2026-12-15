@@ -35,6 +35,10 @@ def create_app(config_class=None):
 
     # User loader
     from app.models import User
+    from app.utils.avatar_service import get_employee_avatar_url, get_uploaded_photo_url
+
+    flask_app.jinja_env.globals["employee_avatar_url"] = get_employee_avatar_url
+    flask_app.jinja_env.globals["employee_has_uploaded_photo"] = lambda emp: bool(get_uploaded_photo_url(emp))
 
     @login_manager.user_loader
     def load_user(user_id):
@@ -195,12 +199,12 @@ def create_app(config_class=None):
                 from app.models import (
                     RecoveryState, RecoveryAttempt,
                     LoginHistory, SystemSetting, DatabaseBackupLog, AuditLog,
-                    Meeting, PolicyAcknowledgement, BirthdayEmailLog,
+                    Meeting, PolicyAcknowledgement, BirthdayEmailLog, BirthdayPoster,
                 )
                 for rec_model in (
                     RecoveryState, RecoveryAttempt,
                     LoginHistory, SystemSetting, DatabaseBackupLog, AuditLog,
-                    Meeting, PolicyAcknowledgement, BirthdayEmailLog,
+                    Meeting, PolicyAcknowledgement, BirthdayEmailLog, BirthdayPoster,
                 ):
                     try:
                         rec_model.__table__.create(db.engine, checkfirst=True)

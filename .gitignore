@@ -76,6 +76,9 @@ app/static/uploads/documents/*
 !app/static/uploads/documents/.gitkeep
 app/static/uploads/policies/*
 !app/static/uploads/policies/.gitkeep
+app/static/uploads/posters/*
+!app/static/uploads/posters/.gitkeep
+*.zip
 
 # Report output (generated files)
 app/static/reports/

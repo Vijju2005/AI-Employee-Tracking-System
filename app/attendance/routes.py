@@ -2,20 +2,42 @@
 EBT System – Attendance Routes
 """
 
-from datetime import date, datetime, timezone, timedelta
+from datetime import date, datetime, time, timezone, timedelta
 import calendar
 from functools import wraps
 from flask import Blueprint, render_template, redirect, url_for, flash, request, abort
 from flask_login import login_required, current_user
 
 from app.extensions import db
-from app.models import Employee, Attendance, Break, AttendanceStatus, UserRole, Department, WorkSchedule, LeaveRequest, LeaveStatus
+from app.models import (
+    Employee, Attendance, Break, AttendanceStatus, AccountStatus,
+    UserRole, Department, WorkSchedule, LeaveRequest, LeaveStatus
+)
 from app.time_utils import (
-    utc_now, local_today, local_now, format_hours_mins,
-    parse_iso_date,
+    utc_now, local_today, local_now, to_local, get_app_timezone,
+    format_hours_mins, parse_iso_date,
 )
 
 attendance_bp = Blueprint("attendance", __name__, url_prefix="/attendance")
+
+
+def _require_admin_attendance():
+    if not current_user.is_admin:
+        abort(403)
+
+
+def _is_late_checkin(att: Attendance) -> bool:
+    if not att or not att.check_in:
+        return False
+    local_in = to_local(att.check_in)
+    if not local_in:
+        return False
+    sched_start = time(9, 30)
+    if att.employee and att.employee.work_schedule and att.employee.work_schedule.start_time:
+        # 15-minute grace window on assigned shift start time
+        dt_sched = datetime.combine(att.date, att.employee.work_schedule.start_time) + timedelta(minutes=15)
+        sched_start = dt_sched.time()
+    return local_in.time() > sched_start
 
 
 def _utcnow():
@@ -29,6 +51,8 @@ def index():
     from_date = parse_iso_date(request.args.get("from_date"))
     to_date = parse_iso_date(request.args.get("to_date"))
     dept_filter = request.args.get("dept")
+    q_filter = (request.args.get("q") or "").strip()
+    status_filter = (request.args.get("status") or "").strip()
 
     base_query = Attendance.query.join(Employee)
 
@@ -42,10 +66,25 @@ def index():
         base_query = base_query.filter(Attendance.date >= from_date)
     if to_date:
         base_query = base_query.filter(Attendance.date <= to_date)
-    if dept_filter and current_user.is_admin:
+    if dept_filter and current_user.is_admin and str(dept_filter).isdigit():
         base_query = base_query.filter(Employee.department_id == int(dept_filter))
+    if q_filter and current_user.is_admin:
+        base_query = base_query.filter(
+            db.or_(
+                Employee.full_name.ilike(f"%{q_filter}%"),
+                Employee.employee_id.ilike(f"%{q_filter}%"),
+            )
+        )
+    if status_filter and current_user.is_admin and status_filter != "Late":
+        for st in AttendanceStatus:
+            if st.value == status_filter:
+                base_query = base_query.filter(Attendance.status == st)
+                break
 
-    records = base_query.order_by(Attendance.date.desc()).limit(200).all()
+    records = base_query.order_by(Attendance.date.desc(), Attendance.created_at.desc()).limit(200).all()
+    if status_filter == "Late" and current_user.is_admin:
+        records = [r for r in records if _is_late_checkin(r)]
+    late_record_ids = {r.id for r in records if _is_late_checkin(r)}
     departments = Department.query.order_by(Department.name).all() if current_user.is_admin else []
 
     # ── Real Database-Backed Analytics Calculation ───────────────────────────
@@ -228,12 +267,72 @@ def index():
         "status_leave": status_leave_count,
     }
 
+    admin_overview = None
+    admin_employees = []
+    emp_att_status = {}
+    if current_user.is_admin:
+        active_emps = Employee.query.filter_by(status=AccountStatus.ACTIVE).order_by(Employee.full_name.asc()).all()
+        admin_employees = active_emps
+        today_atts = Attendance.query.filter(Attendance.date == today).all()
+        active_open_atts = Attendance.query.filter(Attendance.check_out.is_(None), Attendance.check_in.isnot(None)).all()
+        open_by_emp = {a.employee_id: a for a in active_open_atts}
+        today_by_emp = {a.employee_id: a for a in today_atts}
+
+        leave_today_count = LeaveRequest.query.filter(
+            LeaveRequest.status == LeaveStatus.APPROVED,
+            LeaveRequest.start_date <= today,
+            LeaveRequest.end_date >= today,
+        ).count()
+
+        present_today = sum(1 for a in today_atts if a.status in (AttendanceStatus.PRESENT, AttendanceStatus.HALF_DAY))
+        checked_in_now = len(open_by_emp)
+        checked_out_today = sum(1 for a in today_atts if a.check_in and a.check_out)
+        late_arrivals = sum(1 for a in today_atts if _is_late_checkin(a))
+        absent_today = max(0, len(active_emps) - present_today - leave_today_count)
+
+        admin_overview = {
+            "total_employees": len(active_emps),
+            "present_today": present_today,
+            "checked_in": checked_in_now,
+            "checked_out": checked_out_today,
+            "absent": absent_today,
+            "late_arrivals": late_arrivals,
+        }
+
+        for emp in active_emps:
+            att = open_by_emp.get(emp.id) or today_by_emp.get(emp.id)
+            if att and att.check_in and not att.check_out:
+                st_label = "Checked In"
+            elif att and att.check_in and att.check_out:
+                st_label = "Checked Out"
+            elif att:
+                st_label = att.status.value
+            else:
+                st_label = "Not Checked In"
+            emp_att_status[emp.id] = {
+                "employee_id": emp.employee_id,
+                "full_name": emp.full_name,
+                "department": emp.department.name if emp.department else "General",
+                "designation": emp.designation or "Team Member",
+                "avatar_url": emp.avatar_url,
+                "status_label": st_label,
+                "is_checked_in": bool(att and att.check_in and not att.check_out),
+                "is_checked_out": bool(att and att.check_in and att.check_out),
+                "check_in_str": to_local(att.check_in).strftime("%I:%M %p") if (att and att.check_in) else "—",
+                "check_out_str": to_local(att.check_out).strftime("%I:%M %p") if (att and att.check_out) else "—",
+            }
+
     return render_template(
         "attendance/index.html",
         records=records,
         departments=departments,
         today=today,
-        analytics=analytics
+        now_local=local_now(),
+        analytics=analytics,
+        admin_overview=admin_overview,
+        admin_employees=admin_employees,
+        emp_att_status=emp_att_status,
+        late_record_ids=late_record_ids,
     )
 
 
@@ -416,4 +515,234 @@ def assign_schedule():
     db.session.commit()
     flash(f"Assigned {emp.full_name} to '{sched.name}' shift.", "success")
     return redirect(url_for("attendance.schedules_list"))
+
+
+# ── Admin Manual Check-In / Check-Out & Correction ───────────────────────────
+
+@attendance_bp.route("/admin/checkin", methods=["POST"])
+@login_required
+def admin_checkin():
+    """Allow authorized Admin/Super Admin to check in an employee."""
+    _require_admin_attendance()
+    from app.utils.audit_service import log_audit
+
+    emp_id = request.form.get("employee_id", type=int)
+    remarks = (request.form.get("remarks") or "").strip()
+    if not emp_id:
+        flash("Please select an employee to check in.", "warning")
+        return redirect(url_for("attendance.index"))
+
+    emp = db.session.get(Employee, emp_id)
+    if not emp:
+        flash("Selected employee was not found.", "danger")
+        return redirect(url_for("attendance.index"))
+    if emp.status != AccountStatus.ACTIVE:
+        flash(f"Cannot check in inactive employee {emp.full_name}.", "danger")
+        return redirect(url_for("attendance.index"))
+
+    today = local_today()
+    active_att = Attendance.query.filter_by(employee_id=emp.id, check_out=None).first()
+    if active_att:
+        flash(f"{emp.full_name} already has an active check-in session.", "warning")
+        return redirect(url_for("attendance.index"))
+
+    existing = Attendance.query.filter_by(employee_id=emp.id, date=today).first()
+    if existing:
+        flash(f"{emp.full_name} already has an attendance record for today.", "warning")
+        return redirect(url_for("attendance.index"))
+
+    now = utc_now()
+    local_ts = to_local(now).strftime("%I:%M %p")
+    note_line = f"Admin Check-In by {current_user.username} at {local_ts}"
+    if remarks:
+        note_line += f" — Remarks: {remarks}"
+
+    attendance = Attendance(
+        employee_id=emp.id,
+        date=today,
+        check_in=now,
+        status=AttendanceStatus.PRESENT,
+        notes=note_line,
+    )
+    db.session.add(attendance)
+    db.session.commit()
+
+    log_audit(
+        "Admin Check-In",
+        "Attendance",
+        f"Admin {current_user.username} checked in {emp.employee_id} ({emp.full_name}) at {local_ts}. Remarks: {remarks or 'None'}",
+        affected_record_id=emp.employee_id,
+        employee_id=emp.employee_id,
+        old_values={"status": "Not Checked In"},
+        new_values={"status": "Present", "check_in": local_ts},
+    )
+
+    if emp.user_id:
+        try:
+            from app.notifications.service import create_notification
+            create_notification(
+                user_id=emp.user_id,
+                title="Admin Recorded Check-In",
+                message=f"Your attendance check-in was recorded by {current_user.username} on {today.strftime('%d %b %Y')} at {local_ts}.",
+                category="attendance",
+                link_url=url_for("attendance.index"),
+                dedup_key=f"admin_att_in_{attendance.id}",
+            )
+        except Exception:
+            pass
+
+    flash(f"Checked in {emp.full_name} ({emp.employee_id}) at {local_ts}.", "success")
+    return redirect(url_for("attendance.index"))
+
+
+@attendance_bp.route("/admin/checkout", methods=["POST"])
+@login_required
+def admin_checkout():
+    """Allow authorized Admin/Super Admin to check out an employee."""
+    _require_admin_attendance()
+    from app.utils.audit_service import log_audit
+
+    emp_id = request.form.get("employee_id", type=int)
+    remarks = (request.form.get("remarks") or "").strip()
+    if not emp_id:
+        flash("Please select an employee to check out.", "warning")
+        return redirect(url_for("attendance.index"))
+
+    emp = db.session.get(Employee, emp_id)
+    if not emp:
+        flash("Selected employee was not found.", "danger")
+        return redirect(url_for("attendance.index"))
+
+    today = local_today()
+    attendance = (
+        Attendance.query.filter_by(employee_id=emp.id, check_out=None)
+        .order_by(Attendance.created_at.desc())
+        .first()
+    )
+    if not attendance:
+        attendance = Attendance.query.filter_by(employee_id=emp.id, date=today).first()
+
+    if not attendance or not attendance.check_in:
+        flash(f"Cannot check out {emp.full_name}: no active check-in found.", "warning")
+        return redirect(url_for("attendance.index"))
+    if attendance.check_out:
+        flash(f"{emp.full_name} has already checked out.", "warning")
+        return redirect(url_for("attendance.index"))
+
+    now = utc_now()
+    if now < attendance.check_in:
+        flash("Check-out time cannot be earlier than check-in time.", "danger")
+        return redirect(url_for("attendance.index"))
+
+    active_break = Break.query.filter_by(attendance_id=attendance.id, end_time=None).first()
+    if active_break:
+        active_break.close(now)
+
+    prev_status = attendance.status.value if attendance.status else "Present"
+    attendance.check_out = now
+    attendance.recalculate()
+
+    local_ts = to_local(now).strftime("%I:%M %p")
+    note_add = f"Admin Check-Out by {current_user.username} at {local_ts}"
+    if remarks:
+        note_add += f" — Remarks: {remarks}"
+    attendance.notes = f"{attendance.notes}\n{note_add}".strip() if attendance.notes else note_add
+    db.session.commit()
+
+    net_str = format_hours_mins(attendance.net_working_minutes)
+    log_audit(
+        "Admin Check-Out",
+        "Attendance",
+        f"Admin {current_user.username} checked out {emp.employee_id} ({emp.full_name}) at {local_ts} (Net: {net_str}). Remarks: {remarks or 'None'}",
+        affected_record_id=emp.employee_id,
+        employee_id=emp.employee_id,
+        old_values={"status": prev_status, "state": "Checked In"},
+        new_values={"status": prev_status, "check_out": local_ts, "net_working": net_str},
+    )
+
+    if emp.user_id:
+        try:
+            from app.notifications.service import create_notification
+            create_notification(
+                user_id=emp.user_id,
+                title="Admin Recorded Check-Out",
+                message=f"Your check-out was recorded by {current_user.username} on {today.strftime('%d %b %Y')} at {local_ts}. Net working time: {net_str}.",
+                category="attendance",
+                link_url=url_for("attendance.index"),
+                dedup_key=f"admin_att_out_{attendance.id}",
+            )
+        except Exception:
+            pass
+
+    flash(f"Checked out {emp.full_name} ({emp.employee_id}) at {local_ts}. Net Working Time: {net_str}.", "success")
+    return redirect(url_for("attendance.index"))
+
+
+@attendance_bp.route("/admin/correct/<int:att_id>", methods=["POST"])
+@login_required
+def admin_correct_attendance(att_id):
+    """Allow authorized Admin/Super Admin to correct an attendance record with a mandatory reason."""
+    _require_admin_attendance()
+    from app.utils.audit_service import log_audit
+
+    att = Attendance.query.get_or_404(att_id)
+    reason = (request.form.get("reason") or "").strip()
+    if not reason:
+        flash("A mandatory reason is required to correct an attendance record.", "danger")
+        return redirect(url_for("attendance.index"))
+
+    new_status_str = (request.form.get("status") or "").strip()
+    check_in_str = (request.form.get("check_in_time") or "").strip()
+    check_out_str = (request.form.get("check_out_time") or "").strip()
+
+    prev_status = att.status.value if att.status else "Unknown"
+    tz = get_app_timezone()
+
+    def _parse_local_hhmm(hhmm: str):
+        parsed_t = datetime.strptime(hhmm, "%H:%M").time()
+        local_dt = datetime.combine(att.date, parsed_t).replace(tzinfo=tz)
+        return local_dt.astimezone(timezone.utc).replace(tzinfo=None)
+
+    new_in = att.check_in
+    new_out = att.check_out
+    try:
+        if check_in_str:
+            new_in = _parse_local_hhmm(check_in_str)
+        if check_out_str:
+            new_out = _parse_local_hhmm(check_out_str)
+            if new_in and new_out < new_in:
+                # Handle overnight shift if check-out time is earlier than check-in time
+                new_out = new_out + timedelta(days=1)
+    except ValueError:
+        flash("Invalid time format. Please use HH:MM.", "danger")
+        return redirect(url_for("attendance.index"))
+
+    if new_out and not new_in:
+        flash("Cannot set a check-out time without a check-in time.", "danger")
+        return redirect(url_for("attendance.index"))
+
+    att.check_in = new_in
+    att.check_out = new_out
+    for st in AttendanceStatus:
+        if st.value == new_status_str:
+            att.status = st
+            break
+
+    att.recalculate()
+    corr_note = f"Corrected by {current_user.username}: {reason}"
+    att.notes = f"{att.notes}\n{corr_note}".strip() if att.notes else corr_note
+    db.session.commit()
+
+    emp = att.employee
+    log_audit(
+        "Attendance Correction",
+        "Attendance",
+        f"Admin {current_user.username} corrected attendance for {emp.employee_id if emp else att.employee_id} on {att.date.isoformat()}. Reason: {reason}",
+        affected_record_id=emp.employee_id if emp else str(att.id),
+        employee_id=emp.employee_id if emp else None,
+        old_values={"status": prev_status},
+        new_values={"status": att.status.value if att.status else prev_status},
+    )
+    flash(f"Attendance record updated for {emp.full_name if emp else 'employee'}.", "success")
+    return redirect(url_for("attendance.index"))
 
