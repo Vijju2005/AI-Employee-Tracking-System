@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import random
 import threading
 from flask import current_app
 
@@ -13,6 +12,11 @@ _LOCK = threading.Lock()
 
 
 def _registry_path() -> str:
+    """Persist avatar registry on PERSISTENT_UPLOAD_DIR when configured, else instance_path."""
+    persist_dir = os.environ.get("PERSISTENT_UPLOAD_DIR")
+    if persist_dir and os.path.isdir(persist_dir):
+        os.makedirs(persist_dir, exist_ok=True)
+        return os.path.join(persist_dir, "employee_avatars.json")
     try:
         instance_dir = current_app.instance_path
     except RuntimeError:
@@ -24,17 +28,18 @@ def _registry_path() -> str:
 def _load_registry() -> dict:
     path = _registry_path()
     if not os.path.exists(path):
-        return {"uploaded": {}, "assigned": {}}
+        return {"uploaded": {}, "assigned": {}, "removed": {}}
     try:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
         if not isinstance(data, dict):
-            return {"uploaded": {}, "assigned": {}}
+            return {"uploaded": {}, "assigned": {}, "removed": {}}
         data.setdefault("uploaded", {})
         data.setdefault("assigned", {})
+        data.setdefault("removed", {})
         return data
     except Exception:
-        return {"uploaded": {}, "assigned": {}}
+        return {"uploaded": {}, "assigned": {}, "removed": {}}
 
 
 def _save_registry(data: dict) -> None:
@@ -45,26 +50,39 @@ def _save_registry(data: dict) -> None:
     os.replace(tmp_path, path)
 
 
-def _upload_file_exists(web_path: str) -> bool:
-    if not web_path or not web_path.startswith("/static/"):
-        return False
+def _avatar_search_dirs() -> list[str]:
+    dirs: list[str] = []
+    persist_dir = os.environ.get("PERSISTENT_UPLOAD_DIR")
+    if persist_dir and os.path.isdir(persist_dir):
+        dirs.append(os.path.join(persist_dir, "avatars"))
     try:
-        rel = web_path[len("/static/"):].replace("/", os.sep)
-        full_path = os.path.join(current_app.root_path, "static", rel)
-        return os.path.isfile(full_path)
-    except Exception:
-        return False
+        static_dir = os.path.join(current_app.root_path, "static", "uploads", "avatars")
+        if static_dir not in dirs:
+            dirs.append(static_dir)
+    except RuntimeError:
+        pass
+    return dirs
+
+
+def _resolve_upload_disk_path(web_path: str) -> str | None:
+    if not web_path:
+        return None
+    fname = os.path.basename(web_path)
+    if not fname:
+        return None
+    for d in _avatar_search_dirs():
+        cand = os.path.abspath(os.path.join(d, fname))
+        if cand.startswith(os.path.abspath(d) + os.sep) and os.path.isfile(cand):
+            return cand
+    return None
+
+
+def _upload_file_exists(web_path: str) -> bool:
+    return _resolve_upload_disk_path(web_path) is not None
 
 
 def _scan_existing_upload(emp_id: int | None, user_id: int | None) -> str | None:
-    """Scan static/uploads/avatars for an existing uploaded photo for this employee/user."""
-    try:
-        avatars_dir = os.path.join(current_app.root_path, "static", "uploads", "avatars")
-    except RuntimeError:
-        return None
-    if not os.path.isdir(avatars_dir):
-        return None
-
+    """Scan persistent & static avatar directories for an existing uploaded photo."""
     prefixes = []
     if emp_id:
         prefixes.append(f"emp_avatar_{emp_id}_")
@@ -74,15 +92,25 @@ def _scan_existing_upload(emp_id: int | None, user_id: int | None) -> str | None
         return None
 
     matches = []
-    for fname in os.listdir(avatars_dir):
-        if any(fname.startswith(p) for p in prefixes):
-            full = os.path.join(avatars_dir, fname)
-            if os.path.isfile(full):
-                matches.append((os.path.getmtime(full), fname))
+    for idx, avatars_dir in enumerate(_avatar_search_dirs()):
+        if not os.path.isdir(avatars_dir):
+            continue
+        for fname in os.listdir(avatars_dir):
+            if any(fname.startswith(p) for p in prefixes):
+                full = os.path.join(avatars_dir, fname)
+                if os.path.isfile(full):
+                    matches.append((os.path.getmtime(full), idx, avatars_dir, fname))
     if not matches:
         return None
     matches.sort(reverse=True)
-    return f"/static/uploads/avatars/{matches[0][1]}"
+    _, _, chosen_dir, fname = matches[0]
+    try:
+        static_dir = os.path.join(current_app.root_path, "static", "uploads", "avatars")
+        if os.path.abspath(chosen_dir) == os.path.abspath(static_dir):
+            return f"/static/uploads/avatars/{fname}"
+    except RuntimeError:
+        pass
+    return f"/employees/avatars/{fname}"
 
 
 def get_uploaded_photo_url(employee) -> str | None:
@@ -95,6 +123,8 @@ def get_uploaded_photo_url(employee) -> str | None:
     with _LOCK:
         reg = _load_registry()
         for key in (f"emp_{emp_id}" if emp_id else None, f"user_{user_id}" if user_id else None):
+            if key and reg.get("removed", {}).get(key):
+                return None
             if key and key in reg["uploaded"]:
                 candidate = reg["uploaded"][key]
                 if _upload_file_exists(candidate):
@@ -108,36 +138,38 @@ def get_uploaded_photo_url(employee) -> str | None:
 
 
 def set_employee_uploaded_photo(emp_id: int | None, user_id: int | None, web_path: str) -> None:
-    """Persist an uploaded photo URL for an employee/user so it takes priority over avatars."""
+    """Persist an uploaded photo URL for an employee/user without modifying assigned avatar."""
     with _LOCK:
         reg = _load_registry()
         if emp_id:
             reg["uploaded"][f"emp_{emp_id}"] = web_path
+            reg.get("removed", {}).pop(f"emp_{emp_id}", None)
         if user_id:
             reg["uploaded"][f"user_{user_id}"] = web_path
+            reg.get("removed", {}).pop(f"user_{user_id}", None)
         _save_registry(reg)
 
 
 def remove_employee_uploaded_photo(emp_id: int | None, user_id: int | None) -> bool:
-    """Remove uploaded photo mapping (and delete only this employee's avatar file if present)."""
+    """Remove uploaded photo mapping (preserving assigned avatar so it restores automatically)."""
     removed = False
     with _LOCK:
         reg = _load_registry()
+        reg.setdefault("removed", {})
         paths_to_check = set()
         for key in (f"emp_{emp_id}" if emp_id else None, f"user_{user_id}" if user_id else None):
-            if key and key in reg["uploaded"]:
-                paths_to_check.add(reg["uploaded"].pop(key))
-                removed = True
-        if removed:
-            _save_registry(reg)
+            if key:
+                reg["removed"][key] = True
+                if key in reg["uploaded"]:
+                    paths_to_check.add(reg["uploaded"].pop(key))
+                    removed = True
+        _save_registry(reg)
 
     for web_path in paths_to_check:
-        if _upload_file_exists(web_path):
+        full_path = _resolve_upload_disk_path(web_path)
+        if full_path:
             try:
-                rel = web_path[len("/static/"):].replace("/", os.sep)
-                full_path = os.path.join(current_app.root_path, "static", rel)
                 fname = os.path.basename(full_path)
-                # Safety guard: only delete files explicitly prefixed for this employee/user
                 allowed_prefixes = []
                 if emp_id:
                     allowed_prefixes.append(f"emp_avatar_{emp_id}_")
@@ -147,11 +179,29 @@ def remove_employee_uploaded_photo(emp_id: int | None, user_id: int | None) -> b
                     os.remove(full_path)
             except OSError:
                 pass
+
+    # Also remove any lingering prefixed upload files for this employee/user in active avatar dirs
+    prefixes = []
+    if emp_id:
+        prefixes.append(f"emp_avatar_{emp_id}_")
+    if user_id:
+        prefixes.append(f"avatar_{user_id}_")
+    if prefixes:
+        for d in _avatar_search_dirs():
+            if not os.path.isdir(d):
+                continue
+            for fname in os.listdir(d):
+                if any(fname.startswith(p) for p in prefixes):
+                    try:
+                        os.remove(os.path.join(d, fname))
+                        removed = True
+                    except OSError:
+                        pass
     return removed
 
 
 def get_assigned_avatar_filename(emp_id: int) -> str:
-    """Return or persistently assign a random corporate illustrated avatar for emp_id."""
+    """Return or persistently assign a deterministic, stable illustrated avatar for emp_id."""
     key = str(emp_id)
     with _LOCK:
         reg = _load_registry()
@@ -159,14 +209,8 @@ def get_assigned_avatar_filename(emp_id: int) -> str:
         if existing in AVATAR_FILENAMES:
             return existing
 
-        # Prefer least-used avatars to avoid repetitive identical avatars across the directory
-        counts = {name: 0 for name in AVATAR_FILENAMES}
-        for val in reg["assigned"].values():
-            if val in counts:
-                counts[val] += 1
-        min_count = min(counts.values())
-        candidates = [name for name, cnt in counts.items() if cnt == min_count]
-        chosen = random.SystemRandom().choice(candidates)
+        # Deterministic assignment by emp_id ensures stability even across restarts/deployments
+        chosen = AVATAR_FILENAMES[(int(emp_id) - 1) % len(AVATAR_FILENAMES)]
         reg["assigned"][key] = chosen
         _save_registry(reg)
         return chosen
@@ -197,10 +241,14 @@ def get_user_avatar_url(user) -> str:
     if emp is not None:
         return get_employee_avatar_url(emp)
     user_id = getattr(user, "id", None)
-    scanned = _scan_existing_upload(None, user_id)
-    if scanned:
-        return scanned
     if user_id:
-        idx = (int(user_id) - 1) % len(AVATAR_FILENAMES)
-        return f"/static/img/avatars/{AVATAR_FILENAMES[idx]}"
+        with _LOCK:
+            reg = _load_registry()
+            cand = reg["uploaded"].get(f"user_{user_id}")
+            if cand and _upload_file_exists(cand):
+                return cand
+        scanned = _scan_existing_upload(None, user_id)
+        if scanned:
+            return scanned
+        return f"/static/img/avatars/{AVATAR_FILENAMES[(int(user_id) - 1) % len(AVATAR_FILENAMES)]}"
     return f"/static/img/avatars/{AVATAR_FILENAMES[0]}"

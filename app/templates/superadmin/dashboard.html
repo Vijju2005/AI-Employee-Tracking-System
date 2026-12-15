@@ -30,7 +30,11 @@
     </div>
     
     <div class="reports-header-actions">
-      <a href="{{ url_for('superadmin.companies_list') }}" class="btn btn-outline" style="background:rgba(255,255,255,0.1);color:#FFFFFF;border-color:rgba(255,255,255,0.2);">
+      <a href="{{ url_for('superadmin.usage_metrics') }}" class="btn btn-outline">
+        <i data-lucide="activity"></i>
+        <span>Usage Metrics</span>
+      </a>
+      <a href="{{ url_for('superadmin.companies_list') }}" class="btn btn-outline">
         <i data-lucide="building"></i>
         <span>Manage Companies</span>
       </a>

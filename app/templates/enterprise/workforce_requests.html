@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Workforce Requests (OT / WFH / Shift Swap / Timesheets) | HRMS360{% endblock %}
+{% block page_title %}Overtime, WFH, Shift Swap &amp; Timesheets{% endblock %}
+
+{% block content %}
+<div class="enterprise-hero">
+  <div>
+    <h2 style="margin:0;font-size:1.3rem;">Overtime, Work From Home, Shift Swap &amp; Timesheets</h2>
+    <p style="margin:0.2rem 0 0;color:var(--muted);font-size:0.85rem;">Submit and manage workforce schedule adjustments and logged hours.</p>
+  </div>
+</div>
+
+<div class="grid-2" style="gap:1.25rem;align-items:start;">
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Submit Workforce Request</h3></div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('enterprise.workforce_requests') }}" style="display:flex;flex-direction:column;gap:0.75rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        {% if is_mgr and employees %}
+        <div>
+          <label class="form-label">Employee</label>
+          <select name="employee_id" class="form-control">
+            {% for e in employees %}
+            <option value="{{ e.id }}">{{ e.full_name }} ({{ e.employee_id }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">
+          <div>
+            <label class="form-label">Request Type</label>
+            <select name="request_type" class="form-control">
+              <option value="overtime">Overtime</option>
+              <option value="wfh">Work From Home</option>
+              <option value="shift_swap">Shift Swap</option>
+              <option value="timesheet">Timesheet Log</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Date</label>
+            <input type="date" name="request_date" class="form-control" required>
+          </div>
+        </div>
+        <div>
+          <label class="form-label">Hours (if applicable)</label>
+          <input type="number" step="0.5" min="0" max="24" name="hours" class="form-control" value="2.0">
+        </div>
+        <div>
+          <label class="form-label">Details / Reason *</label>
+          <textarea name="details" rows="3" class="form-control" required placeholder="Describe task, shift swap colleague, or WFH reason..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Submit Request</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Recent Requests</h3></div>
+    <div class="card-body table-responsive-wrap">
+      {% if items %}
+      <table class="table">
+        <thead>
+          <tr><th>Employee</th><th>Type</th><th>Date</th><th>Hours</th><th>Status</th>{% if is_mgr %}<th>Action</th>{% endif %}</tr>
+        </thead>
+        <tbody>
+          {% for r in items %}
+          <tr>
+            <td>{{ r.employee.full_name if r.employee else 'Employee' }}</td>
+            <td><span class="badge badge-info">{{ r.request_type|replace('_',' ')|title }}</span></td>
+            <td>{{ r.request_date }}</td>
+            <td>{{ r.hours }}h</td>
+            <td>
+              <span class="badge {% if r.status == 'Approved' %}badge-success{% elif r.status == 'Rejected' %}badge-danger{% else %}badge-warning{% endif %}">{{ r.status }}</span>
+            </td>
+            {% if is_mgr %}
+            <td>
+              {% if r.status == 'Pending' %}
+              <form method="POST" action="{{ url_for('enterprise.review_workforce_request', req_id=r.id) }}" style="display:inline-flex;gap:0.3rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <button name="decision" value="Approved" class="btn btn-primary btn-sm">Approve</button>
+                <button name="decision" value="Rejected" class="btn btn-outline btn-sm">Reject</button>
+              </form>
+              {% else %}-{% endif %}
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p style="color:var(--muted);">No workforce requests recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

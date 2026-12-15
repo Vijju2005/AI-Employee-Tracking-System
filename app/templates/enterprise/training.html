@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Training &amp; Certifications | HRMS360{% endblock %}
+{% block page_title %}Training Programs &amp; Certifications{% endblock %}
+
+{% block content %}
+<div class="enterprise-hero">
+  <div>
+    <h2 style="margin:0;font-size:1.3rem;">Training &amp; Certifications</h2>
+    <p style="margin:0.2rem 0 0;color:var(--muted);font-size:0.85rem;">Manage company training programs, trainers, certifications, and employee completion history.</p>
+  </div>
+</div>
+
+{% if is_mgr %}
+<div class="grid-2" style="gap:1.25rem;margin-bottom:1.25rem;align-items:start;">
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Create Training Program</h3></div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('enterprise.training_list') }}" style="display:flex;flex-direction:column;gap:0.7rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <div><label class="form-label">Program Title *</label><input type="text" name="title" class="form-control" required></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">
+          <div><label class="form-label">Trainer Name</label><input type="text" name="trainer_name" class="form-control"></div>
+          <div><label class="form-label">Certification</label><input type="text" name="certification_name" class="form-control"></div>
+        </div>
+        <div><label class="form-label">Description</label><textarea name="description" rows="2" class="form-control"></textarea></div>
+        <button type="submit" class="btn btn-primary">Add Program</button>
+      </form>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Assign Employee to Program</h3></div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('enterprise.assign_training') }}" style="display:flex;flex-direction:column;gap:0.7rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <div>
+          <label class="form-label">Program</label>
+          <select name="program_id" class="form-control" required>
+            {% for p in programs %}<option value="{{ p.id }}">{{ p.title }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Employee</label>
+          <select name="employee_id" class="form-control" required>
+            {% for e in employees %}<option value="{{ e.id }}">{{ e.full_name }} ({{ e.employee_id }})</option>{% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Assign Training</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header"><h3 style="margin:0;">Training Assignments</h3></div>
+  <div class="card-body table-responsive-wrap">
+    {% if assignments %}
+    <table class="table">
+      <thead><tr><th>Employee</th><th>Program</th><th>Trainer</th><th>Certification</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for a in assignments %}
+        <tr>
+          <td>{{ a.employee.full_name if a.employee else 'Employee' }}</td>
+          <td>{{ a.program.title if a.program else 'Program' }}</td>
+          <td>{{ a.program.trainer_name if a.program and a.program.trainer_name else '-' }}</td>
+          <td>{{ a.program.certification_name if a.program and a.program.certification_name else '-' }}</td>
+          <td><span class="badge {% if a.status == 'Completed' %}badge-success{% else %}badge-warning{% endif %}">{{ a.status }}</span></td>
+          <td>
+            {% if a.status != 'Completed' %}
+            <form method="POST" action="{{ url_for('enterprise.complete_training', assign_id=a.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+              <button type="submit" class="btn btn-primary btn-sm">Mark Complete</button>
+            </form>
+            {% else %}Completed{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p style="color:var(--muted);">No training assignments yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

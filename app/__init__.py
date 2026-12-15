@@ -62,6 +62,7 @@ def create_app(config_class=None):
     from app.notifications.routes import notifications_bp
     from app.offer_letters.routes import offer_letters_bp
     from app.engagement.routes import engagement_bp
+    from app.enterprise.routes import enterprise_bp
 
     flask_app.register_blueprint(auth_bp)
     flask_app.register_blueprint(dashboard_bp)
@@ -80,6 +81,7 @@ def create_app(config_class=None):
     flask_app.register_blueprint(notifications_bp)
     flask_app.register_blueprint(offer_letters_bp)
     flask_app.register_blueprint(engagement_bp)
+    flask_app.register_blueprint(enterprise_bp)
 
     # Register custom template filters
     import json
@@ -200,11 +202,15 @@ def create_app(config_class=None):
                     RecoveryState, RecoveryAttempt,
                     LoginHistory, SystemSetting, DatabaseBackupLog, AuditLog,
                     Meeting, PolicyAcknowledgement, BirthdayEmailLog, BirthdayPoster,
+                    WorkforceRequest, PerformanceReview, TrainingProgram, TrainingAssignment,
+                    EmployeeLifecycleEvent, AssetItem, HelpDeskTicket, KnowledgeArticle,
                 )
                 for rec_model in (
                     RecoveryState, RecoveryAttempt,
                     LoginHistory, SystemSetting, DatabaseBackupLog, AuditLog,
                     Meeting, PolicyAcknowledgement, BirthdayEmailLog, BirthdayPoster,
+                    WorkforceRequest, PerformanceReview, TrainingProgram, TrainingAssignment,
+                    EmployeeLifecycleEvent, AssetItem, HelpDeskTicket, KnowledgeArticle,
                 ):
                     try:
                         rec_model.__table__.create(db.engine, checkfirst=True)

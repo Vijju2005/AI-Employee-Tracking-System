@@ -635,8 +635,8 @@ def update_profile():
         save_path = os.path.join(upload_folder, unique_name)
         file.save(save_path)
 
-        # Store web path in persistent avatar registry
-        web_path = f"/static/uploads/avatars/{unique_name}"
+        # Store web path in persistent avatar registry (serves from persistent dir when configured)
+        web_path = f"/employees/avatars/{unique_name}" if os.environ.get("PERSISTENT_UPLOAD_DIR") else f"/static/uploads/avatars/{unique_name}"
         from app.utils.avatar_service import set_employee_uploaded_photo
         set_employee_uploaded_photo(employee.id if employee else None, current_user.id, web_path)
 
@@ -720,7 +720,7 @@ def manage_employee_photo(emp_id):
     save_path = os.path.join(upload_folder, unique_name)
     file.save(save_path)
 
-    web_path = f"/static/uploads/avatars/{unique_name}"
+    web_path = f"/employees/avatars/{unique_name}" if os.environ.get("PERSISTENT_UPLOAD_DIR") else f"/static/uploads/avatars/{unique_name}"
     set_employee_uploaded_photo(employee.id, employee.user_id, web_path)
     log_audit(
         "Photo Upload",
@@ -730,6 +730,30 @@ def manage_employee_photo(emp_id):
     )
     flash(f"Profile photo updated for {employee.full_name}.", "success")
     return redirect(url_for("employees.view_employee", emp_id=employee.id))
+
+
+@employees_bp.route("/avatars/<path:filename>")
+@login_required
+def serve_avatar_file(filename):
+    """Serve uploaded employee avatars safely from persistent or static upload directory without locking files."""
+    import io
+    import mimetypes
+    from flask import send_file
+    from werkzeug.utils import secure_filename
+
+    safe_name = secure_filename(os.path.basename(filename))
+    if not safe_name:
+        abort(404)
+    upload_folder = get_upload_dir("avatars")
+    static_avatars = os.path.join(current_app.root_path, "static", "uploads", "avatars")
+    for folder in (upload_folder, static_avatars):
+        cand = os.path.join(folder, safe_name)
+        if os.path.isfile(cand):
+            with open(cand, "rb") as fh:
+                raw = fh.read()
+            mime, _ = mimetypes.guess_type(safe_name)
+            return send_file(io.BytesIO(raw), mimetype=mime or "application/octet-stream")
+    abort(404)
 
 
 # ── Employee Self-Service: My Documents ─────────────────────

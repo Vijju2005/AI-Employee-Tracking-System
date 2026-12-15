@@ -979,6 +979,9 @@ def _resolve_local_image_file(web_path: str | None) -> str | None:
                 return cand
         except RuntimeError:
             return None
+    if web_path.startswith("/employees/avatars/"):
+        from app.utils.avatar_service import _resolve_upload_disk_path
+        return _resolve_upload_disk_path(web_path)
     if web_path.startswith("/static/"):
         static_root = os.path.abspath(os.path.join(current_app.root_path, "static"))
         rel = web_path[len("/static/"):].replace("/", os.sep)

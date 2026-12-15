@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Employee Lifecycle Management | HRMS360{% endblock %}
+{% block page_title %}Probation, Promotions &amp; Exit Management{% endblock %}
+
+{% block content %}
+<div class="enterprise-hero">
+  <div>
+    <h2 style="margin:0;font-size:1.3rem;">Employee Lifecycle Management</h2>
+    <p style="margin:0.2rem 0 0;color:var(--muted);font-size:0.85rem;">Track probation, confirmations, promotions, resignations, exit interviews, and clearances without deleting historical records.</p>
+  </div>
+</div>
+
+<div class="grid-2" style="gap:1.25rem;align-items:start;">
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">{{ 'Record Lifecycle Event' if is_mgr else 'Submit Resignation' }}</h3></div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('enterprise.lifecycle_list') }}" style="display:flex;flex-direction:column;gap:0.7rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        {% if is_mgr %}
+        <div>
+          <label class="form-label">Employee *</label>
+          <select name="employee_id" class="form-control" required>
+            {% for e in employees %}<option value="{{ e.id }}">{{ e.full_name }} ({{ e.employee_id }})</option>{% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">
+          <div>
+            <label class="form-label">Event Type</label>
+            <select name="event_type" class="form-control">
+              {% if is_mgr %}
+              <option value="Probation">Probation</option>
+              <option value="Confirmation">Confirmation</option>
+              <option value="Promotion">Promotion</option>
+              <option value="Resignation">Resignation</option>
+              <option value="Exit Interview">Exit Interview</option>
+              <option value="Clearance">Employee Clearance</option>
+              <option value="Termination">Termination</option>
+              {% else %}
+              <option value="Resignation">Resignation</option>
+              {% endif %}
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Effective Date</label>
+            <input type="date" name="effective_date" class="form-control" required>
+          </div>
+        </div>
+        {% if is_mgr %}
+        <div>
+          <label class="form-label">New Designation (for Promotion)</label>
+          <input type="text" name="new_role" class="form-control" placeholder="e.g. Senior Manager">
+        </div>
+        {% endif %}
+        <div>
+          <label class="form-label">Notes / Reason</label>
+          <textarea name="notes" rows="3" class="form-control"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Save Record</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Lifecycle History</h3></div>
+    <div class="card-body table-responsive-wrap">
+      {% if events %}
+      <table class="table">
+        <thead><tr><th>Employee</th><th>Event</th><th>Date</th><th>Role Transition</th><th>Status</th>{% if is_mgr %}<th>Action</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for ev in events %}
+          <tr>
+            <td>{{ ev.employee.full_name if ev.employee else 'Employee' }}</td>
+            <td><span class="badge badge-info">{{ ev.event_type }}</span></td>
+            <td>{{ ev.effective_date }}</td>
+            <td>{{ ev.previous_role or '-' }} {% if ev.new_role %}&rarr; {{ ev.new_role }}{% endif %}</td>
+            <td><span class="badge {% if ev.status in ('Approved','Completed') %}badge-success{% else %}badge-warning{% endif %}">{{ ev.status }}</span></td>
+            {% if is_mgr %}
+            <td>
+              {% if ev.status == 'Pending' %}
+              <form method="POST" action="{{ url_for('enterprise.update_lifecycle_status', ev_id=ev.id) }}" style="display:inline-flex;gap:0.25rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <button name="status" value="Approved" class="btn btn-primary btn-sm">Approve</button>
+              </form>
+              {% else %}-{% endif %}
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p style="color:var(--muted);">No lifecycle records yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

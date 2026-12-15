@@ -342,25 +342,56 @@ def history():
     return redirect(url_for("attendance.index"))
 
 
+def _resolve_personal_employee(user):
+    """Return the user's linked Employee record, auto-linking safely by exact email if unlinked."""
+    if not user or not user.is_authenticated:
+        return None
+    if getattr(user, "employee", None):
+        return user.employee
+    if getattr(user, "email", None):
+        from sqlalchemy import func
+        cand = Employee.query.filter(
+            func.lower(Employee.email) == user.email.strip().lower(),
+            Employee.user_id.is_(None),
+        ).first()
+        if cand:
+            cand.user_id = user.id
+            db.session.commit()
+            return cand
+    return None
+
+
+def _attendance_redirect_target():
+    if current_user.is_hr_or_admin:
+        return url_for("dashboard.admin_dashboard")
+    if current_user.is_supervisor:
+        return url_for("dashboard.supervisor_dashboard")
+    return url_for("dashboard.employee_dashboard")
+
+
 @attendance_bp.route("/checkin", methods=["POST"])
 @login_required
 def checkin():
-    employee = current_user.employee
+    employee = _resolve_personal_employee(current_user)
+    target_url = _attendance_redirect_target()
     if not employee:
-        flash("No employee record linked to your account.", "danger")
-        return redirect(url_for("dashboard.admin_dashboard" if current_user.is_admin else "dashboard.employee_dashboard"))
+        if current_user.is_hr_or_admin:
+            flash("Your Admin account does not have an Employee profile linked to it. Please link an Employee profile in Employee Management before marking personal attendance.", "danger")
+        else:
+            flash("No employee record linked to your account.", "danger")
+        return redirect(target_url)
 
     today = local_today()
     # Check for active (non-checked-out) attendance session first
     active_att = Attendance.query.filter_by(employee_id=employee.id, check_out=None).first()
     if active_att:
         flash("You already have an active check-in session.", "warning")
-        return redirect(url_for("dashboard.employee_dashboard"))
+        return redirect(target_url)
 
     existing = Attendance.query.filter_by(employee_id=employee.id, date=today).first()
     if existing:
         flash("You have already completed attendance for today.", "warning")
-        return redirect(url_for("dashboard.employee_dashboard"))
+        return redirect(target_url)
 
     attendance = Attendance(
         employee_id=employee.id,
@@ -383,16 +414,20 @@ def checkin():
     except Exception:
         pass
     flash("Checked in successfully!", "success")
-    return redirect(url_for("dashboard.employee_dashboard"))
+    return redirect(target_url)
 
 
 @attendance_bp.route("/checkout", methods=["POST"])
 @login_required
 def checkout():
-    employee = current_user.employee
+    employee = _resolve_personal_employee(current_user)
+    target_url = _attendance_redirect_target()
     if not employee:
-        flash("No employee record linked to your account.", "danger")
-        return redirect(url_for("dashboard.employee_dashboard"))
+        if current_user.is_hr_or_admin:
+            flash("Your Admin account does not have an Employee profile linked to it. Please link an Employee profile in Employee Management before marking personal attendance.", "danger")
+        else:
+            flash("No employee record linked to your account.", "danger")
+        return redirect(target_url)
 
     today = local_today()
     # Prefer finding an active attendance session (without checkout), fallback to today's record
@@ -402,10 +437,10 @@ def checkout():
 
     if not attendance or not attendance.check_in:
         flash("You haven't checked in.", "warning")
-        return redirect(url_for("dashboard.employee_dashboard"))
+        return redirect(target_url)
     if attendance.check_out:
         flash("You have already checked out.", "warning")
-        return redirect(url_for("dashboard.employee_dashboard"))
+        return redirect(target_url)
 
     # Safely handle active/unfinished break if employee checks out during a break
     active_break = Break.query.filter_by(attendance_id=attendance.id, end_time=None).first()
@@ -433,7 +468,7 @@ def checkout():
     except Exception:
         pass
     flash(f"Checked out successfully! Total: {total_str}, Net Working Time: {net_str}.", "success")
-    return redirect(url_for("dashboard.employee_dashboard"))
+    return redirect(target_url)
 
 
 # ── Shift & Work Schedule Management ─────────────────────────────────────────

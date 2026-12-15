@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Knowledge Base | HRMS360{% endblock %}
+{% block page_title %}HRMS360 Knowledge Base{% endblock %}
+
+{% block content %}
+<div class="enterprise-hero">
+  <div>
+    <h2 style="margin:0;font-size:1.3rem;">Knowledge Base &amp; Guides</h2>
+    <p style="margin:0.2rem 0 0;color:var(--muted);font-size:0.85rem;">Search internal HR guides, SOPs, and employee handbook articles.</p>
+  </div>
+  <form method="GET" action="{{ url_for('enterprise.knowledge_base') }}" style="display:flex;gap:0.45rem;">
+    <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search articles...">
+    <button type="submit" class="btn btn-primary btn-sm">Search</button>
+  </form>
+</div>
+
+<div class="{% if is_mgr %}grid-2{% endif %}" style="gap:1.25rem;align-items:start;">
+  {% if is_mgr %}
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Publish Article</h3></div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('enterprise.knowledge_base') }}" style="display:flex;flex-direction:column;gap:0.7rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <div><label class="form-label">Title *</label><input type="text" name="title" class="form-control" required></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">
+          <div><label class="form-label">Category</label><input type="text" name="category" class="form-control" value="General HR"></div>
+          <div><label class="form-label">Visibility</label>
+            <select name="visibility" class="form-control">
+              <option value="all">All Employees</option>
+              <option value="hr_admin">HR &amp; Admin Only</option>
+            </select>
+          </div>
+        </div>
+        <div><label class="form-label">Content *</label><textarea name="content" rows="4" class="form-control" required></textarea></div>
+        <button type="submit" class="btn btn-primary">Publish Article</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <div style="display:flex;flex-direction:column;gap:0.85rem;">
+    {% if articles %}
+      {% for a in articles %}
+      <div class="card">
+        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+          <h3 style="margin:0;font-size:1rem;">{{ a.title }}</h3>
+          <span class="badge badge-info">{{ a.category }}</span>
+        </div>
+        <div class="card-body">
+          <p style="margin:0;white-space:pre-line;color:var(--text);">{{ a.content }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="card"><div class="card-body"><p style="color:var(--muted);margin:0;">No knowledge base articles found.</p></div></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

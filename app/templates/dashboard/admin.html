@@ -31,6 +31,63 @@
   </div>
 </div>
 
+<!-- Personal Admin Daily Attendance Card -->
+<div class="card" id="adminPersonalAttendanceCard" style="margin-bottom:1.25rem;border:1px solid #DBEAFE;background:linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%);">
+  <div class="card-body" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
+    <div style="display:flex;flex-direction:column;gap:0.35rem;">
+      <div style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--primary);">
+        My Daily Attendance
+      </div>
+      {% if personal_attendance %}
+        {% if personal_attendance.check_out %}
+          <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+            <span class="badge badge-secondary" style="font-size:0.85rem;padding:0.35rem 0.7rem;">Checked Out</span>
+            <span style="font-size:0.86rem;color:var(--heading);font-weight:600;">
+              In: {{ personal_attendance.check_in|local_time }} &bull; Out: {{ personal_attendance.check_out|local_time }} &bull; Working Hours: {{ personal_attendance.net_working_minutes|hours_mins }}
+            </span>
+          </div>
+        {% else %}
+          <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+            <span class="badge badge-success" style="font-size:0.85rem;padding:0.35rem 0.7rem;">Checked In</span>
+            <span style="font-size:0.86rem;color:var(--heading);font-weight:600;">
+              Check-In Time: {{ personal_attendance.check_in|local_time }} &bull; Check-Out: -- &bull; Total Working Hours: In Progress
+            </span>
+          </div>
+        {% endif %}
+      {% else %}
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <span class="badge badge-warning" style="font-size:0.85rem;padding:0.35rem 0.7rem;">Not Checked In</span>
+          <span style="font-size:0.86rem;color:var(--text);">
+            Check-In Time: -- &bull; Check-Out Time: -- &bull; Total Working Hours: 0h 0m
+          </span>
+        </div>
+      {% endif %}
+      {% if not personal_employee %}
+      <small style="color:#B45309;font-weight:600;">No Employee profile linked to this Admin account yet — click Check In for setup details or link an Employee record.</small>
+      {% endif %}
+    </div>
+
+    <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
+      <form method="POST" action="{{ url_for('attendance.checkin') }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <button type="submit" id="adminCheckInBtn" class="btn btn-primary"
+                {% if personal_attendance %}disabled{% endif %}>
+          <i data-lucide="log-in"></i>
+          <span>Check In</span>
+        </button>
+      </form>
+      <form method="POST" action="{{ url_for('attendance.checkout') }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <button type="submit" id="adminCheckOutBtn" class="btn btn-outline"
+                {% if not personal_attendance or personal_attendance.check_out %}disabled{% endif %}>
+          <i data-lucide="log-out"></i>
+          <span>Check Out</span>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
 <!-- 6 Stat cards with Linear-style accents -->
 <div class="stats-grid" style="grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));">
   <div class="stat-card accent-blue">

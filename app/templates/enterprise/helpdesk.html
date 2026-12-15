@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Help Desk | HRMS360{% endblock %}
+{% block page_title %}HR &amp; IT Help Desk{% endblock %}
+
+{% block content %}
+<div class="enterprise-hero">
+  <div>
+    <h2 style="margin:0;font-size:1.3rem;">Help Desk &amp; Support Tickets</h2>
+    <p style="margin:0.2rem 0 0;color:var(--muted);font-size:0.85rem;">Raise HR, Payroll, or IT support tickets and track resolution progress.</p>
+  </div>
+</div>
+
+<div class="grid-2" style="gap:1.25rem;align-items:start;">
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Create Support Ticket</h3></div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('enterprise.helpdesk_list') }}" style="display:flex;flex-direction:column;gap:0.7rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">
+          <div>
+            <label class="form-label">Category</label>
+            <select name="category" class="form-control">
+              <option>HR Support</option><option>Payroll Query</option><option>IT / Access</option><option>Leave / Attendance</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Priority</label>
+            <select name="priority" class="form-control">
+              <option>Low</option><option selected>Medium</option><option>High</option><option>Urgent</option>
+            </select>
+          </div>
+        </div>
+        <div><label class="form-label">Subject *</label><input type="text" name="subject" class="form-control" required></div>
+        <div><label class="form-label">Description *</label><textarea name="description" rows="3" class="form-control" required></textarea></div>
+        <button type="submit" class="btn btn-primary">Submit Ticket</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Tickets</h3></div>
+    <div class="card-body table-responsive-wrap">
+      {% if tickets %}
+      <table class="table">
+        <thead><tr><th>Ticket #</th><th>Employee</th><th>Subject</th><th>Priority</th><th>Status</th>{% if is_mgr %}<th>Action</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for t in tickets %}
+          <tr>
+            <td><strong>{{ t.ticket_number }}</strong></td>
+            <td>{{ t.employee.full_name if t.employee else 'Employee' }}</td>
+            <td>{{ t.subject }}</td>
+            <td><span class="badge badge-info">{{ t.priority }}</span></td>
+            <td><span class="badge {% if t.status in ('Resolved','Closed') %}badge-success{% elif t.status == 'In Progress' %}badge-warning{% else %}badge-danger{% endif %}">{{ t.status }}</span></td>
+            {% if is_mgr %}
+            <td>
+              {% if t.status not in ('Resolved', 'Closed') %}
+              <form method="POST" action="{{ url_for('enterprise.update_helpdesk_ticket', ticket_id=t.id) }}" style="display:inline-flex;gap:0.25rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <button name="status" value="Resolved" class="btn btn-primary btn-sm">Resolve</button>
+              </form>
+              {% else %}-{% endif %}
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p style="color:var(--muted);">No support tickets yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Performance &amp; Goals | HRMS360{% endblock %}
+{% block page_title %}Performance Management &amp; Appraisals{% endblock %}
+
+{% block content %}
+<div class="enterprise-hero">
+  <div>
+    <h2 style="margin:0;font-size:1.3rem;">Performance Goals, KPIs &amp; Reviews</h2>
+    <p style="margin:0.2rem 0 0;color:var(--muted);font-size:0.85rem;">Track employee goals, KPI scores, manager feedback, and appraisal status.</p>
+  </div>
+</div>
+
+<div class="{% if is_mgr %}grid-2{% endif %}" style="gap:1.25rem;align-items:start;">
+  {% if is_mgr %}
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Add Performance Goal / Review</h3></div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('enterprise.performance_list') }}" style="display:flex;flex-direction:column;gap:0.75rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <div>
+          <label class="form-label">Employee *</label>
+          <select name="employee_id" class="form-control" required>
+            {% for e in employees %}
+            <option value="{{ e.id }}">{{ e.full_name }} ({{ e.employee_id }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">
+          <div>
+            <label class="form-label">Review Period *</label>
+            <input type="text" name="review_period" class="form-control" placeholder="e.g. Q4 2026" required>
+          </div>
+          <div>
+            <label class="form-label">KPI Score (%)</label>
+            <input type="number" step="0.5" min="0" max="100" name="kpi_score" class="form-control" value="85">
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:2fr 1fr;gap:0.6rem;">
+          <div>
+            <label class="form-label">Goal / KPI Title *</label>
+            <input type="text" name="goal_title" class="form-control" required placeholder="e.g. Project Delivery Excellence">
+          </div>
+          <div>
+            <label class="form-label">Rating (1-5)</label>
+            <select name="rating" class="form-control">
+              <option value="5">5 - Outstanding</option>
+              <option value="4" selected>4 - Exceeds</option>
+              <option value="3">3 - Meets</option>
+              <option value="2">2 - Developing</option>
+              <option value="1">1 - Needs Improvement</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="form-label">Manager Feedback</label>
+          <textarea name="feedback" rows="3" class="form-control" placeholder="Appraisal comments..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Save Review</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Performance Reviews</h3></div>
+    <div class="card-body table-responsive-wrap">
+      {% if reviews %}
+      <table class="table">
+        <thead>
+          <tr><th>Employee</th><th>Period</th><th>Goal</th><th>KPI</th><th>Rating</th><th>Status</th>{% if is_mgr %}<th>Action</th>{% endif %}</tr>
+        </thead>
+        <tbody>
+          {% for r in reviews %}
+          <tr>
+            <td>{{ r.employee.full_name if r.employee else 'Employee' }}</td>
+            <td>{{ r.review_period }}</td>
+            <td>{{ r.goal_title }}</td>
+            <td>{{ r.kpi_score }}%</td>
+            <td>{{ r.rating }}/5</td>
+            <td><span class="badge {% if r.status == 'Completed' %}badge-success{% else %}badge-info{% endif %}">{{ r.status }}</span></td>
+            {% if is_mgr %}
+            <td>
+              {% if r.status != 'Completed' %}
+              <form method="POST" action="{{ url_for('enterprise.update_performance_status', rev_id=r.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <button name="status" value="Completed" class="btn btn-primary btn-sm">Complete</button>
+              </form>
+              {% else %}-{% endif %}
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p style="color:var(--muted);">No performance reviews recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

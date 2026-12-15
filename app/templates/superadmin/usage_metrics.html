@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}{{ page_heading }} | HRMS360{% endblock %}
+{% block page_title %}{{ page_heading }}{% endblock %}
+
+{% block content %}
+<div class="enterprise-hero">
+  <div>
+    <h2 style="margin:0;font-size:1.35rem;">{{ page_heading }}</h2>
+    <p style="margin:0.25rem 0 0;color:var(--muted);font-size:0.86rem;">
+      Real-time platform usage, measurable storage breakdown, login analytics, and module activity.
+    </p>
+  </div>
+  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+    <a href="{{ url_for('superadmin.usage_metrics', start_date=start_date, end_date=end_date, q=q, status=status_filter, sort=sort_by, dir=sort_dir, export='csv') }}" class="btn btn-primary btn-sm">Export CSV</a>
+    <a href="{{ url_for('superadmin.dashboard') }}" class="btn btn-outline btn-sm">SaaS Hub</a>
+  </div>
+</div>
+
+<!-- Usage Overview KPIs -->
+<div class="kpi-grid-4">
+  <div class="kpi-card-light">
+    <div class="kpi-icon-soft"><i data-lucide="users"></i></div>
+    <div>
+      <div class="kpi-val">{{ active_users }} / {{ total_users }}</div>
+      <div class="kpi-lbl">Active / Total Users</div>
+    </div>
+  </div>
+  <div class="kpi-card-light">
+    <div class="kpi-icon-soft"><i data-lucide="log-in"></i></div>
+    <div>
+      <div class="kpi-val">{{ total_logins }}</div>
+      <div class="kpi-lbl">Total Logins ({{ successful_logins }} OK / {{ failed_logins }} Fail)</div>
+    </div>
+  </div>
+  <div class="kpi-card-light">
+    <div class="kpi-icon-soft"><i data-lucide="hard-drive"></i></div>
+    <div>
+      <div class="kpi-val">{{ total_storage_label }}</div>
+      <div class="kpi-lbl">Measurable Storage ({{ db_tables_count }} DB Tables)</div>
+    </div>
+  </div>
+  <div class="kpi-card-light">
+    <div class="kpi-icon-soft"><i data-lucide="activity"></i></div>
+    <div>
+      <div class="kpi-val">{{ total_activities }}</div>
+      <div class="kpi-lbl">Audit Activities • API: Not Available</div>
+    </div>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="card" style="margin-bottom:1.25rem;">
+  <div class="card-body">
+    <form method="GET" action="{{ url_for('superadmin.usage_metrics') }}" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));gap:0.75rem;align-items:end;">
+      <div>
+        <label class="form-label">Search Module</label>
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Module name...">
+      </div>
+      <div>
+        <label class="form-label">From Date</label>
+        <input type="date" name="start_date" value="{{ start_date }}" class="form-control form-control-sm">
+      </div>
+      <div>
+        <label class="form-label">To Date</label>
+        <input type="date" name="end_date" value="{{ end_date }}" class="form-control form-control-sm">
+      </div>
+      <div>
+        <label class="form-label">Status</label>
+        <select name="status" class="form-control form-control-sm">
+          <option value="">All Statuses</option>
+          <option value="Active" {% if status_filter == 'Active' %}selected{% endif %}>Active</option>
+          <option value="Idle" {% if status_filter == 'Idle' %}selected{% endif %}>Idle</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Sort By</label>
+        <select name="sort" class="form-control form-control-sm">
+          <option value="activities" {% if sort_by == 'activities' %}selected{% endif %}>Activities</option>
+          <option value="records" {% if sort_by == 'records' %}selected{% endif %}>Records</option>
+          <option value="module" {% if sort_by == 'module' %}selected{% endif %}>Module Name</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:0.4rem;">
+        <button type="submit" class="btn btn-primary btn-sm" style="flex:1;">Apply</button>
+        <a href="{{ url_for('superadmin.usage_metrics') }}" class="btn btn-outline btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Module Usage & Storage Breakdown -->
+<div class="grid-2" style="gap:1.25rem;margin-bottom:1.25rem;align-items:start;">
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Module Usage Breakdown</h3></div>
+    <div class="card-body table-responsive-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>Module</th><th>Total Records</th><th>Audit Activities</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {% for m in modules %}
+          <tr>
+            <td><strong>{{ m.module }}</strong></td>
+            <td>{{ m.records }}</td>
+            <td>{{ m.activities }}</td>
+            <td><span class="badge {% if m.status == 'Active' %}badge-success{% else %}badge-secondary{% endif %}">{{ m.status }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--muted);">No modules match your filters.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if total_pages > 1 %}
+      <div style="display:flex;gap:0.4rem;justify-content:flex-end;margin-top:0.75rem;">
+        {% for p in range(1, total_pages + 1) %}
+        <a href="{{ url_for('superadmin.usage_metrics', page=p, q=q, start_date=start_date, end_date=end_date, status=status_filter, sort=sort_by, dir=sort_dir) }}"
+           class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-outline{% endif %}">{{ p }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:1.25rem;">
+    <div class="card">
+      <div class="card-header"><h3 style="margin:0;">Storage Usage</h3></div>
+      <div class="card-body table-responsive-wrap">
+        <table class="table">
+          <thead><tr><th>Category</th><th>Measured Size</th></tr></thead>
+          <tbody>
+            {% for s in storage_rows %}
+            <tr><td>{{ s.category }}</td><td><strong>{{ s.size_label }}</strong></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3 style="margin:0;">Support &amp; Help Desk Metrics</h3></div>
+      <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+        <div style="background:#EFF6FF;padding:0.75rem;border-radius:10px;">
+          <div style="font-size:0.75rem;color:var(--muted);">Total Tickets</div>
+          <div style="font-size:1.25rem;font-weight:700;color:var(--heading);">{{ total_tickets }}</div>
+        </div>
+        <div style="background:#ECFDF5;padding:0.75rem;border-radius:10px;">
+          <div style="font-size:0.75rem;color:var(--muted);">Resolved Tickets</div>
+          <div style="font-size:1.25rem;font-weight:700;color:var(--success);">{{ resolved_tickets }}</div>
+        </div>
+        <div style="background:#FFFBEB;padding:0.75rem;border-radius:10px;">
+          <div style="font-size:0.75rem;color:var(--muted);">Pending Tickets</div>
+          <div style="font-size:1.25rem;font-weight:700;color:var(--warning);">{{ pending_tickets }}</div>
+        </div>
+        <div style="background:#F8FAFC;padding:0.75rem;border-radius:10px;">
+          <div style="font-size:0.75rem;color:var(--muted);">Avg Resolution Time</div>
+          <div style="font-size:1.05rem;font-weight:700;color:var(--heading);">{{ avg_resolution_str }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Activity -->
+<div class="card">
+  <div class="card-header"><h3 style="margin:0;">Recent System Activity</h3></div>
+  <div class="card-body table-responsive-wrap">
+    {% if recent_audit %}
+    <table class="table">
+      <thead><tr><th>User</th><th>Module</th><th>Action</th><th>Details</th><th>Timestamp</th></tr></thead>
+      <tbody>
+        {% for a in recent_audit %}
+        <tr>
+          <td>{{ a.username or 'System' }}</td>
+          <td><span class="badge badge-info">{{ a.module }}</span></td>
+          <td>{{ a.action }}</td>
+          <td>{{ a.details or '-' }}</td>
+          <td>{{ a.created_at }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p style="color:var(--muted);margin:0;">No audit activity in selected period.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

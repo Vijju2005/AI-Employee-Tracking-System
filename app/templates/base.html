@@ -37,297 +37,314 @@
       </div>
     </div>
 
-    <nav class="sidebar-nav">
+    <nav class="sidebar-nav" id="sidebarNav">
       {% if current_user.is_authenticated and current_user.is_superadmin %}
-        <div class="sidebar-section-title" style="margin-top:0.25rem;color:#00C4D8;">Super Admin</div>
-        <a href="{{ url_for('superadmin.dashboard') }}" class="nav-item {% if request.endpoint == 'superadmin.dashboard' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="crown"></i></span>
-          <span class="nav-label">SaaS Hub</span>
-        </a>
-        <a href="{{ url_for('superadmin.companies_list') }}" class="nav-item {% if 'companies' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="building-2"></i></span>
-          <span class="nav-label">Companies</span>
-        </a>
-        <a href="{{ url_for('superadmin.packages_list') }}" class="nav-item {% if 'packages' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="package-2"></i></span>
-          <span class="nav-label">Packages</span>
-        </a>
-        <a href="{{ url_for('superadmin.subscriptions_list') }}" class="nav-item {% if 'subscriptions' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="credit-card"></i></span>
-          <span class="nav-label">Subscriptions</span>
-        </a>
-        <a href="{{ url_for('roles.index') }}" class="nav-item {% if 'roles' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="shield-check"></i></span>
-          <span class="nav-label">Roles &amp; Permissions</span>
-        </a>
-        <a href="{{ url_for('superadmin.users_list') }}" class="nav-item {% if request.endpoint == 'superadmin.users_list' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="user-cog"></i></span>
-          <span class="nav-label">User Management</span>
-        </a>
-        <a href="{{ url_for('superadmin.audit_logs') }}" class="nav-item {% if request.endpoint == 'superadmin.audit_logs' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="file-text"></i></span>
-          <span class="nav-label">Audit Logs</span>
-        </a>
-        <a href="{{ url_for('superadmin.login_history') }}" class="nav-item {% if request.endpoint == 'superadmin.login_history' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="key"></i></span>
-          <span class="nav-label">Login History</span>
-        </a>
-        <a href="{{ url_for('superadmin.system_settings') }}" class="nav-item {% if request.endpoint == 'superadmin.system_settings' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="settings"></i></span>
-          <span class="nav-label">System Settings</span>
-        </a>
-        <a href="{{ url_for('superadmin.system_health') }}" class="nav-item {% if request.endpoint == 'superadmin.system_health' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="database"></i></span>
-          <span class="nav-label">Database &amp; Backup</span>
-        </a>
-        <div class="sidebar-section-title" style="margin-top:0.5rem;">Corporate Operations</div>
+      <div class="sidebar-group" data-group="superadmin">
+        <button type="button" class="sidebar-group-btn" style="color:#1E3A5F;"><span>Super Admin</span><i data-lucide="chevron-down" class="group-chevron"></i></button>
+        <div class="sidebar-group-items">
+          <a href="{{ url_for('superadmin.dashboard') }}" class="nav-item {% if request.endpoint == 'superadmin.dashboard' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="crown"></i></span><span class="nav-label">SaaS Hub</span>
+          </a>
+          <a href="{{ url_for('superadmin.usage_metrics') }}" class="nav-item {% if request.endpoint == 'superadmin.usage_metrics' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="activity"></i></span><span class="nav-label">System Usage Metrics</span>
+          </a>
+          <a href="{{ url_for('superadmin.companies_list') }}" class="nav-item {% if 'companies' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="building-2"></i></span><span class="nav-label">Companies</span>
+          </a>
+          <a href="{{ url_for('superadmin.packages_list') }}" class="nav-item {% if 'packages' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="package-2"></i></span><span class="nav-label">Packages</span>
+          </a>
+          <a href="{{ url_for('superadmin.subscriptions_list') }}" class="nav-item {% if 'subscriptions' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="credit-card"></i></span><span class="nav-label">Subscriptions</span>
+          </a>
+          <a href="{{ url_for('roles.index') }}" class="nav-item {% if 'roles' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="shield-check"></i></span><span class="nav-label">Roles &amp; Permissions</span>
+          </a>
+          <a href="{{ url_for('superadmin.users_list') }}" class="nav-item {% if request.endpoint == 'superadmin.users_list' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="user-cog"></i></span><span class="nav-label">User Management</span>
+          </a>
+          <a href="{{ url_for('superadmin.audit_logs') }}" class="nav-item {% if request.endpoint == 'superadmin.audit_logs' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="file-text"></i></span><span class="nav-label">Audit Logs</span>
+          </a>
+          <a href="{{ url_for('superadmin.login_history') }}" class="nav-item {% if request.endpoint == 'superadmin.login_history' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="key"></i></span><span class="nav-label">Login History</span>
+          </a>
+          <a href="{{ url_for('superadmin.system_settings') }}" class="nav-item {% if request.endpoint == 'superadmin.system_settings' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="settings"></i></span><span class="nav-label">System Settings</span>
+          </a>
+          <a href="{{ url_for('superadmin.system_health') }}" class="nav-item {% if request.endpoint == 'superadmin.system_health' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="database"></i></span><span class="nav-label">Database &amp; Backup</span>
+          </a>
+        </div>
+      </div>
       {% endif %}
 
       {% if current_user.is_authenticated and current_user.is_hr_or_admin %}
-        <!-- Dashboard (Admin / HR / Super Admin) -->
-        <a href="{{ url_for('dashboard.admin_dashboard') }}" class="nav-item {% if request.endpoint in ('dashboard.admin_dashboard', 'dashboard.index') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="layout-dashboard"></i></span>
-          <span class="nav-label">{{ 'HR Dashboard' if current_user.is_hr and not current_user.is_admin else 'Dashboard' }}</span>
-        </a>
+      <div class="sidebar-group" data-group="main">
+        <button type="button" class="sidebar-group-btn"><span>Main</span><i data-lucide="chevron-down" class="group-chevron"></i></button>
+        <div class="sidebar-group-items">
+          <a href="{{ url_for('dashboard.admin_dashboard') }}" class="nav-item {% if request.endpoint in ('dashboard.admin_dashboard', 'dashboard.hr_dashboard', 'dashboard.index') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="layout-dashboard"></i></span>
+            <span class="nav-label">{{ 'HR Dashboard' if current_user.is_hr and not current_user.is_admin else 'Dashboard' }}</span>
+          </a>
+        </div>
+      </div>
 
-        <!-- EMPLOYEE MANAGEMENT GROUP -->
-        <div class="sidebar-section-title" style="margin-top:0.75rem;">Employee Management</div>
-        <a href="{{ url_for('employees.list_employees') }}" class="nav-item {% if request.endpoint == 'employees.list_employees' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="users"></i></span>
-          <span class="nav-label">Employees</span>
-        </a>
-        <a href="{{ url_for('employees.departments_list') }}" class="nav-item {% if request.endpoint == 'employees.departments_list' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="network"></i></span>
-          <span class="nav-label">Departments</span>
-        </a>
-        <a href="{{ url_for('employees.designations_list') }}" class="nav-item {% if request.endpoint == 'employees.designations_list' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="briefcase"></i></span>
-          <span class="nav-label">Designations</span>
-        </a>
-        <a href="{{ url_for('dashboard.recruitment_dashboard') }}" class="nav-item {% if 'recruitment' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="user-plus"></i></span>
-          <span class="nav-label">Recruitment</span>
-        </a>
-        <a href="{{ url_for('employees.add_employee') }}" class="nav-item {% if request.endpoint == 'employees.add_employee' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="user-check"></i></span>
-          <span class="nav-label">Onboarding</span>
-        </a>
+      <div class="sidebar-group" data-group="emp_mgmt">
+        <button type="button" class="sidebar-group-btn"><span>Employee Management</span><i data-lucide="chevron-down" class="group-chevron"></i></button>
+        <div class="sidebar-group-items">
+          <a href="{{ url_for('employees.list_employees') }}" class="nav-item {% if request.endpoint == 'employees.list_employees' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="users"></i></span><span class="nav-label">Employee Directory</span>
+          </a>
+          <a href="{{ url_for('employees.add_employee') }}" class="nav-item {% if request.endpoint == 'employees.add_employee' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="user-plus"></i></span><span class="nav-label">Employee Onboarding</span>
+          </a>
+          <a href="{{ url_for('employees.departments_list') }}" class="nav-item {% if request.endpoint == 'employees.departments_list' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="network"></i></span><span class="nav-label">Departments</span>
+          </a>
+          <a href="{{ url_for('employees.designations_list') }}" class="nav-item {% if request.endpoint == 'employees.designations_list' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="briefcase"></i></span><span class="nav-label">Designations</span>
+          </a>
+          <a href="{{ url_for('employees.documents_list') }}" class="nav-item {% if request.endpoint == 'employees.documents_list' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="folder-open"></i></span><span class="nav-label">Employee Documents</span>
+          </a>
+          <a href="{{ url_for('enterprise.lifecycle_list') }}" class="nav-item {% if request.endpoint == 'enterprise.lifecycle_list' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="git-branch"></i></span><span class="nav-label">Lifecycle &amp; Exit</span>
+          </a>
+        </div>
+      </div>
 
-        <!-- WORKFORCE OPERATIONS GROUP -->
-        <div class="sidebar-section-title" style="margin-top:0.75rem;">Workforce Operations</div>
-        <a href="{{ url_for('attendance.index') }}" class="nav-item {% if 'attendance' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="calendar-check-2"></i></span>
-          <span class="nav-label">Attendance</span>
-        </a>
-        <a href="{{ url_for('leave.index') }}" class="nav-item {% if 'leave' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="plane-takeoff"></i></span>
-          <span class="nav-label">Leave Management</span>
-        </a>
-        <a href="{{ url_for('payroll.index') }}" class="nav-item {% if 'payroll' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="wallet"></i></span>
-          <span class="nav-label">Payroll</span>
-        </a>
-        <a href="{{ url_for('expenses.index') }}" class="nav-item {% if request.endpoint in ('expenses.index', 'expenses.submit_expense', 'expenses.detail') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="receipt"></i></span>
-          <span class="nav-label">Expenses</span>
-        </a>
-        <a href="{{ url_for('expenses.approvals_queue') }}" class="nav-item {% if request.endpoint == 'expenses.approvals_queue' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="check-square"></i></span>
-          <span class="nav-label">Expense Approvals</span>
-        </a>
-        <a href="{{ url_for('ml.index') }}" class="nav-item {% if 'ml' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="brain-circuit"></i></span>
-          <span class="nav-label">AI Analytics</span>
-        </a>
+      <div class="sidebar-group" data-group="att_leave">
+        <button type="button" class="sidebar-group-btn"><span>Attendance &amp; Leave</span><i data-lucide="chevron-down" class="group-chevron"></i></button>
+        <div class="sidebar-group-items">
+          <a href="{{ url_for('attendance.index') }}" class="nav-item {% if request.endpoint == 'attendance.index' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="calendar-check-2"></i></span><span class="nav-label">Attendance</span>
+          </a>
+          <a href="{{ url_for('breaks.index') }}" class="nav-item {% if 'breaks' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="coffee"></i></span><span class="nav-label">Break Tracking</span>
+          </a>
+          <a href="{{ url_for('leave.index') }}" class="nav-item {% if 'leave' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="plane-takeoff"></i></span><span class="nav-label">Leave Management</span>
+          </a>
+          <a href="{{ url_for('attendance.schedules_list') }}" class="nav-item {% if 'schedules' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="clock"></i></span><span class="nav-label">Shift &amp; Schedule</span>
+          </a>
+          <a href="{{ url_for('enterprise.workforce_requests') }}" class="nav-item {% if request.endpoint == 'enterprise.workforce_requests' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="timer"></i></span><span class="nav-label">OT / WFH / Timesheets</span>
+          </a>
+          <a href="{{ url_for('holidays.index') }}" class="nav-item {% if request.endpoint == 'holidays.index' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="calendar-heart"></i></span><span class="nav-label">Holiday Calendar</span>
+          </a>
+        </div>
+      </div>
 
-        <!-- ADMINISTRATION GROUP -->
-        <div class="sidebar-section-title" style="margin-top:0.75rem;">Administration</div>
-        <a href="{{ url_for('employees.documents_list') }}" class="nav-item {% if request.endpoint == 'employees.documents_list' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="folder-open"></i></span>
-          <span class="nav-label">Documents</span>
-        </a>
-        <a href="{{ url_for('employees.policies_list') }}" class="nav-item {% if request.endpoint == 'employees.policies_list' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="book-open-check"></i></span>
-          <span class="nav-label">Company Policies</span>
-        </a>
-        <a href="{{ url_for('employees.profile') }}" class="nav-item {% if request.endpoint == 'employees.profile' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="user-cog"></i></span>
-          <span class="nav-label">My Profile</span>
-        </a>
-        {% if current_user.is_admin and not current_user.is_superadmin %}
-        <a href="{{ url_for('roles.index') }}" class="nav-item {% if 'roles' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="shield-check"></i></span>
-          <span class="nav-label">Roles &amp; Access</span>
-        </a>
-        {% endif %}
+      <div class="sidebar-group" data-group="hr_ops">
+        <button type="button" class="sidebar-group-btn"><span>HR Operations</span><i data-lucide="chevron-down" class="group-chevron"></i></button>
+        <div class="sidebar-group-items">
+          <a href="{{ url_for('dashboard.recruitment_dashboard') }}" class="nav-item {% if 'recruitment' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="user-check"></i></span><span class="nav-label">Recruitment</span>
+          </a>
+          <a href="{{ url_for('enterprise.performance_list') }}" class="nav-item {% if request.endpoint == 'enterprise.performance_list' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="target"></i></span><span class="nav-label">Performance</span>
+          </a>
+          <a href="{{ url_for('enterprise.training_list') }}" class="nav-item {% if request.endpoint == 'enterprise.training_list' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="graduation-cap"></i></span><span class="nav-label">Training &amp; Certs</span>
+          </a>
+        </div>
+      </div>
 
-        <!-- MORE GROUP -->
-        <div class="sidebar-section-title" style="margin-top:0.75rem;">More</div>
-        <a href="{{ url_for('holidays.index') }}" class="nav-item {% if request.endpoint == 'holidays.index' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="calendar-heart"></i></span>
-          <span class="nav-label">Holidays</span>
-        </a>
-        <a href="{{ url_for('expenses.dashboard') }}" class="nav-item {% if request.endpoint == 'expenses.dashboard' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="bar-chart-3"></i></span>
-          <span class="nav-label">Expense Dashboard</span>
-        </a>
-        <a href="{{ url_for('reports.index') }}" class="nav-item {% if 'reports' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="file-bar-chart-2"></i></span>
-          <span class="nav-label">Reports</span>
-        </a>
-        <a href="{{ url_for('offer_letters.index') }}" class="nav-item {% if 'offer_letters' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="file-badge"></i></span>
-          <span class="nav-label">Offer Letters</span>
-        </a>
-        <a href="{{ url_for('engagement.birthdays') }}" class="nav-item {% if request.endpoint in ('engagement.birthdays', 'engagement.birthday_templates') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="cake"></i></span>
-          <span class="nav-label">Birthdays</span>
-        </a>
-        <a href="{{ url_for('engagement.broadcasts') }}" class="nav-item {% if request.endpoint == 'engagement.broadcasts' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="megaphone"></i></span>
-          <span class="nav-label">Broadcasts</span>
-        </a>
-        <a href="{{ url_for('notifications.index') }}" class="nav-item {% if 'notifications' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="bell"></i></span>
-          <span class="nav-label">Notifications</span>
-        </a>
-        <a href="{{ url_for('settings.index') }}" class="nav-item {% if 'settings' in (request.endpoint or '') or request.endpoint in ('holidays.calendar_years_list', 'expenses.expense_types_list') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="settings-2"></i></span>
-          <span class="nav-label">Settings</span>
-        </a>
-        <a href="{{ url_for('auth.logout') }}" class="nav-item nav-logout">
-          <span class="nav-icon"><i data-lucide="log-out"></i></span>
-          <span class="nav-label">Sign Out</span>
-        </a>
+      <div class="sidebar-group" data-group="payroll_fin">
+        <button type="button" class="sidebar-group-btn"><span>Payroll &amp; Finance</span><i data-lucide="chevron-down" class="group-chevron"></i></button>
+        <div class="sidebar-group-items">
+          <a href="{{ url_for('payroll.index') }}" class="nav-item {% if 'payroll' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="wallet"></i></span><span class="nav-label">Payroll &amp; Payslips</span>
+          </a>
+          <a href="{{ url_for('expenses.index') }}" class="nav-item {% if request.endpoint in ('expenses.index', 'expenses.submit_expense', 'expenses.detail') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="receipt"></i></span><span class="nav-label">Expenses</span>
+          </a>
+          <a href="{{ url_for('expenses.approvals_queue') }}" class="nav-item {% if request.endpoint == 'expenses.approvals_queue' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="check-square"></i></span><span class="nav-label">Expense Approvals</span>
+          </a>
+          <a href="{{ url_for('offer_letters.index') }}" class="nav-item {% if 'offer_letters' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="file-badge"></i></span><span class="nav-label">Offer Letters</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="sidebar-group" data-group="engagement">
+        <button type="button" class="sidebar-group-btn"><span>Employee Engagement</span><i data-lucide="chevron-down" class="group-chevron"></i></button>
+        <div class="sidebar-group-items">
+          <a href="{{ url_for('engagement.birthdays') }}" class="nav-item {% if request.endpoint == 'engagement.birthdays' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="cake"></i></span><span class="nav-label">Birthday Management</span>
+          </a>
+          <a href="{{ url_for('engagement.birthday_gallery') }}" class="nav-item {% if request.endpoint in ('engagement.birthday_gallery', 'engagement.birthday_assistant') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="layout-grid"></i></span><span class="nav-label">Birthday Poster Gallery</span>
+          </a>
+          <a href="{{ url_for('engagement.broadcasts') }}" class="nav-item {% if request.endpoint == 'engagement.broadcasts' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="megaphone"></i></span><span class="nav-label">Announcements</span>
+          </a>
+          <a href="{{ url_for('employees.policies_list') }}" class="nav-item {% if request.endpoint == 'employees.policies_list' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="book-open-check"></i></span><span class="nav-label">Company Policies</span>
+          </a>
+          <a href="{{ url_for('engagement.meetings') }}" class="nav-item {% if 'meetings' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="video"></i></span><span class="nav-label">Meetings</span>
+          </a>
+          <a href="{{ url_for('notifications.index') }}" class="nav-item {% if 'notifications' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="bell"></i></span><span class="nav-label">Notifications</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="sidebar-group" data-group="admin_tools">
+        <button type="button" class="sidebar-group-btn"><span>Administration</span><i data-lucide="chevron-down" class="group-chevron"></i></button>
+        <div class="sidebar-group-items">
+          <a href="{{ url_for('enterprise.assets_list') }}" class="nav-item {% if request.endpoint == 'enterprise.assets_list' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="laptop"></i></span><span class="nav-label">Asset Management</span>
+          </a>
+          <a href="{{ url_for('enterprise.helpdesk_list') }}" class="nav-item {% if request.endpoint == 'enterprise.helpdesk_list' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="life-buoy"></i></span><span class="nav-label">Help Desk</span>
+          </a>
+          <a href="{{ url_for('enterprise.knowledge_base') }}" class="nav-item {% if request.endpoint == 'enterprise.knowledge_base' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="book-open"></i></span><span class="nav-label">Knowledge Base</span>
+          </a>
+          {% if current_user.is_admin and not current_user.is_superadmin %}
+          <a href="{{ url_for('roles.index') }}" class="nav-item {% if 'roles' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="shield-check"></i></span><span class="nav-label">Roles &amp; Permissions</span>
+          </a>
+          {% endif %}
+          <a href="{{ url_for('employees.profile') }}" class="nav-item {% if request.endpoint == 'employees.profile' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="user-cog"></i></span><span class="nav-label">My Profile</span>
+          </a>
+          <a href="{{ url_for('settings.index') }}" class="nav-item {% if 'settings' in (request.endpoint or '') or request.endpoint in ('holidays.calendar_years_list', 'expenses.expense_types_list') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="settings-2"></i></span><span class="nav-label">Settings</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="sidebar-group" data-group="reports_ml">
+        <button type="button" class="sidebar-group-btn"><span>Reports &amp; Analytics</span><i data-lucide="chevron-down" class="group-chevron"></i></button>
+        <div class="sidebar-group-items">
+          <a href="{{ url_for('reports.index') }}" class="nav-item {% if 'reports' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="file-bar-chart-2"></i></span><span class="nav-label">Reports</span>
+          </a>
+          <a href="{{ url_for('ml.index') }}" class="nav-item {% if 'ml' in (request.endpoint or '') %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="brain-circuit"></i></span><span class="nav-label">Analytics Dashboard</span>
+          </a>
+          <a href="{{ url_for('expenses.dashboard') }}" class="nav-item {% if request.endpoint == 'expenses.dashboard' %}active{% endif %}">
+            <span class="nav-icon"><i data-lucide="bar-chart-3"></i></span><span class="nav-label">Expense Dashboard</span>
+          </a>
+        </div>
+      </div>
+
+      <a href="{{ url_for('auth.logout') }}" class="nav-item nav-logout">
+        <span class="nav-icon"><i data-lucide="log-out"></i></span><span class="nav-label">Sign Out</span>
+      </a>
 
       {% elif current_user.is_authenticated and current_user.is_supervisor %}
-        <!-- Supervisor / Manager Navigation -->
-        <div class="sidebar-section-title" style="margin-top:0.25rem;color:#00C4D8;">Supervisor Workspace</div>
+        <div class="sidebar-section-title" style="margin-top:0.25rem;">Supervisor Workspace</div>
         <a href="{{ url_for('dashboard.supervisor_dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard.supervisor_dashboard' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="layout-dashboard"></i></span>
-          <span class="nav-label">Team Dashboard</span>
+          <span class="nav-icon"><i data-lucide="layout-dashboard"></i></span><span class="nav-label">Team Dashboard</span>
         </a>
         <a href="{{ url_for('employees.profile') }}" class="nav-item {% if request.endpoint == 'employees.profile' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="user-cog"></i></span>
-          <span class="nav-label">My Profile</span>
+          <span class="nav-icon"><i data-lucide="user-cog"></i></span><span class="nav-label">My Profile</span>
         </a>
         <a href="{{ url_for('attendance.history') }}" class="nav-item {% if 'attendance' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="calendar-check-2"></i></span>
-          <span class="nav-label">Attendance</span>
+          <span class="nav-icon"><i data-lucide="calendar-check-2"></i></span><span class="nav-label">Attendance</span>
         </a>
         <a href="{{ url_for('breaks.index') }}" class="nav-item {% if 'breaks' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="coffee"></i></span>
-          <span class="nav-label">Breaks</span>
+          <span class="nav-icon"><i data-lucide="coffee"></i></span><span class="nav-label">Breaks</span>
         </a>
         <a href="{{ url_for('leave.index') }}" class="nav-item {% if 'leave' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="plane-takeoff"></i></span>
-          <span class="nav-label">Leave Approvals</span>
+          <span class="nav-icon"><i data-lucide="plane-takeoff"></i></span><span class="nav-label">Leave Approvals</span>
+        </a>
+        <a href="{{ url_for('enterprise.workforce_requests') }}" class="nav-item {% if request.endpoint == 'enterprise.workforce_requests' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="timer"></i></span><span class="nav-label">OT / WFH / Timesheets</span>
+        </a>
+        <a href="{{ url_for('enterprise.performance_list') }}" class="nav-item {% if request.endpoint == 'enterprise.performance_list' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="target"></i></span><span class="nav-label">Team Performance</span>
         </a>
         <a href="{{ url_for('expenses.index') }}" class="nav-item {% if request.endpoint in ('expenses.index', 'expenses.submit_expense', 'expenses.detail') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="receipt"></i></span>
-          <span class="nav-label">Expenses</span>
+          <span class="nav-icon"><i data-lucide="receipt"></i></span><span class="nav-label">Expenses</span>
         </a>
         <a href="{{ url_for('expenses.approvals_queue') }}" class="nav-item {% if request.endpoint == 'expenses.approvals_queue' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="check-square"></i></span>
-          <span class="nav-label">Expense Approvals</span>
+          <span class="nav-icon"><i data-lucide="check-square"></i></span><span class="nav-label">Expense Approvals</span>
         </a>
         <a href="{{ url_for('reports.index') }}" class="nav-item {% if 'reports' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="file-bar-chart-2"></i></span>
-          <span class="nav-label">Reports</span>
-        </a>
-        <a href="{{ url_for('ml.index') }}" class="nav-item {% if 'ml' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="sparkles"></i></span>
-          <span class="nav-label">AI Prediction</span>
-        </a>
-        <a href="{{ url_for('offer_letters.index') }}" class="nav-item {% if 'offer_letters' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="file-badge"></i></span>
-          <span class="nav-label">Offer Letters</span>
+          <span class="nav-icon"><i data-lucide="file-bar-chart-2"></i></span><span class="nav-label">Reports</span>
         </a>
         <a href="{{ url_for('engagement.birthdays') }}" class="nav-item {% if request.endpoint in ('engagement.birthdays', 'engagement.birthday_templates') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="cake"></i></span>
-          <span class="nav-label">Birthdays</span>
+          <span class="nav-icon"><i data-lucide="cake"></i></span><span class="nav-label">Birthdays</span>
         </a>
-        <a href="{{ url_for('engagement.broadcasts') }}" class="nav-item {% if request.endpoint == 'engagement.broadcasts' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="megaphone"></i></span>
-          <span class="nav-label">Broadcasts</span>
+        <a href="{{ url_for('enterprise.helpdesk_list') }}" class="nav-item {% if request.endpoint == 'enterprise.helpdesk_list' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="life-buoy"></i></span><span class="nav-label">Help Desk</span>
         </a>
         <a href="{{ url_for('notifications.index') }}" class="nav-item {% if 'notifications' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="bell"></i></span>
-          <span class="nav-label">Notifications</span>
+          <span class="nav-icon"><i data-lucide="bell"></i></span><span class="nav-label">Notifications</span>
         </a>
         <a href="{{ url_for('auth.logout') }}" class="nav-item nav-logout">
-          <span class="nav-icon"><i data-lucide="log-out"></i></span>
-          <span class="nav-label">Sign Out</span>
+          <span class="nav-icon"><i data-lucide="log-out"></i></span><span class="nav-label">Sign Out</span>
         </a>
 
       {% elif current_user.is_authenticated %}
-        <!-- Standard Employee Navigation -->
         <div class="sidebar-section-title" style="margin-top:0.25rem;">My Workspace</div>
         <a href="{{ url_for('dashboard.employee_dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard.employee_dashboard' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="layout-dashboard"></i></span>
-          <span class="nav-label">My Dashboard</span>
+          <span class="nav-icon"><i data-lucide="layout-dashboard"></i></span><span class="nav-label">My Dashboard</span>
         </a>
         <a href="{{ url_for('attendance.history') }}" class="nav-item {% if 'attendance' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="calendar-check-2"></i></span>
-          <span class="nav-label">My Attendance</span>
+          <span class="nav-icon"><i data-lucide="calendar-check-2"></i></span><span class="nav-label">My Attendance</span>
         </a>
         <a href="{{ url_for('breaks.index') }}" class="nav-item {% if 'breaks' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="coffee"></i></span>
-          <span class="nav-label">Breaks</span>
+          <span class="nav-icon"><i data-lucide="coffee"></i></span><span class="nav-label">Breaks</span>
         </a>
         <a href="{{ url_for('leave.index') }}" class="nav-item {% if 'leave' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="plane-takeoff"></i></span>
-          <span class="nav-label">Leave Requests</span>
+          <span class="nav-icon"><i data-lucide="plane-takeoff"></i></span><span class="nav-label">Leave Requests</span>
+        </a>
+        <a href="{{ url_for('enterprise.workforce_requests') }}" class="nav-item {% if request.endpoint == 'enterprise.workforce_requests' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="timer"></i></span><span class="nav-label">OT / WFH / Timesheets</span>
         </a>
         <a href="{{ url_for('payroll.payslips_list') }}" class="nav-item {% if 'payslips' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="wallet"></i></span>
-          <span class="nav-label">My Payslips</span>
+          <span class="nav-icon"><i data-lucide="wallet"></i></span><span class="nav-label">My Payslips</span>
         </a>
         <a href="{{ url_for('expenses.index') }}" class="nav-item {% if 'expenses' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="receipt"></i></span>
-          <span class="nav-label">My Expenses</span>
+          <span class="nav-icon"><i data-lucide="receipt"></i></span><span class="nav-label">My Expenses</span>
         </a>
 
-        <div class="sidebar-section-title" style="margin-top:0.75rem;">Company</div>
+        <div class="sidebar-section-title" style="margin-top:0.75rem;">Company &amp; Support</div>
         <a href="{{ url_for('employees.documents_list') }}" class="nav-item {% if request.endpoint == 'employees.documents_list' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="folder-open"></i></span>
-          <span class="nav-label">My Documents</span>
+          <span class="nav-icon"><i data-lucide="folder-open"></i></span><span class="nav-label">My Documents</span>
         </a>
         <a href="{{ url_for('employees.policies_list') }}" class="nav-item {% if request.endpoint == 'employees.policies_list' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="book-open-check"></i></span>
-          <span class="nav-label">Company Policies</span>
+          <span class="nav-icon"><i data-lucide="book-open-check"></i></span><span class="nav-label">Company Policies</span>
+        </a>
+        <a href="{{ url_for('enterprise.training_list') }}" class="nav-item {% if request.endpoint == 'enterprise.training_list' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="graduation-cap"></i></span><span class="nav-label">My Training</span>
+        </a>
+        <a href="{{ url_for('enterprise.performance_list') }}" class="nav-item {% if request.endpoint == 'enterprise.performance_list' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="target"></i></span><span class="nav-label">My Performance</span>
+        </a>
+        <a href="{{ url_for('enterprise.assets_list') }}" class="nav-item {% if request.endpoint == 'enterprise.assets_list' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="laptop"></i></span><span class="nav-label">My Assets</span>
+        </a>
+        <a href="{{ url_for('enterprise.helpdesk_list') }}" class="nav-item {% if request.endpoint == 'enterprise.helpdesk_list' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="life-buoy"></i></span><span class="nav-label">Help Desk</span>
+        </a>
+        <a href="{{ url_for('enterprise.knowledge_base') }}" class="nav-item {% if request.endpoint == 'enterprise.knowledge_base' %}active{% endif %}">
+          <span class="nav-icon"><i data-lucide="book-open"></i></span><span class="nav-label">Knowledge Base</span>
         </a>
         <a href="{{ url_for('holidays.index') }}" class="nav-item {% if request.endpoint == 'holidays.index' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="calendar"></i></span>
-          <span class="nav-label">2026 Holidays</span>
-        </a>
-        <a href="{{ url_for('reports.index') }}" class="nav-item {% if 'reports' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="file-bar-chart-2"></i></span>
-          <span class="nav-label">Reports</span>
-        </a>
-        <a href="{{ url_for('ml.index') }}" class="nav-item {% if 'ml' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="sparkles"></i></span>
-          <span class="nav-label">AI Prediction</span>
-        </a>
-        <a href="{{ url_for('offer_letters.index') }}" class="nav-item {% if 'offer_letters' in (request.endpoint or '') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="file-badge"></i></span>
-          <span class="nav-label">Offer Letters</span>
+          <span class="nav-icon"><i data-lucide="calendar"></i></span><span class="nav-label">2026 Holidays</span>
         </a>
         <a href="{{ url_for('engagement.birthdays') }}" class="nav-item {% if request.endpoint in ('engagement.birthdays', 'engagement.birthday_templates') %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="cake"></i></span>
-          <span class="nav-label">Birthdays</span>
+          <span class="nav-icon"><i data-lucide="cake"></i></span><span class="nav-label">Birthdays</span>
         </a>
         <a href="{{ url_for('engagement.broadcasts') }}" class="nav-item {% if request.endpoint == 'engagement.broadcasts' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="megaphone"></i></span>
-          <span class="nav-label">Broadcasts</span>
+          <span class="nav-icon"><i data-lucide="megaphone"></i></span><span class="nav-label">Broadcasts</span>
         </a>
         <a href="{{ url_for('employees.profile') }}" class="nav-item {% if request.endpoint == 'employees.profile' %}active{% endif %}">
-          <span class="nav-icon"><i data-lucide="user-cog"></i></span>
-          <span class="nav-label">My Profile</span>
+          <span class="nav-icon"><i data-lucide="user-cog"></i></span><span class="nav-label">My Profile</span>
         </a>
         <a href="{{ url_for('auth.logout') }}" class="nav-item nav-logout">
-          <span class="nav-icon"><i data-lucide="log-out"></i></span>
-          <span class="nav-label">Sign Out</span>
+          <span class="nav-icon"><i data-lucide="log-out"></i></span><span class="nav-label">Sign Out</span>
         </a>
       {% endif %}
     </nav>
@@ -499,5 +516,26 @@
 {% endif %}
 
 {% block extra_js %}{% endblock %}
+<script>
+(function() {
+  try {
+    const key = "hrms360_sidebar_collapsed_groups";
+    const saved = JSON.parse(localStorage.getItem(key) || "[]");
+    document.querySelectorAll(".sidebar-group").forEach(grp => {
+      const g = grp.dataset.group;
+      const hasActive = !!grp.querySelector(".nav-item.active");
+      if (saved.includes(g) && !hasActive) grp.classList.add("collapsed");
+      const btn = grp.querySelector(".sidebar-group-btn");
+      if (btn) {
+        btn.addEventListener("click", () => {
+          grp.classList.toggle("collapsed");
+          const nowCollapsed = Array.from(document.querySelectorAll(".sidebar-group.collapsed")).map(x => x.dataset.group);
+          localStorage.setItem(key, JSON.stringify(nowCollapsed));
+        });
+      }
+    });
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>

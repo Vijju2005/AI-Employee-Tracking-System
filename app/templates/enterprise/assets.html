@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Asset Management | HRMS360{% endblock %}
+{% block page_title %}Asset Management{% endblock %}
+
+{% block content %}
+<div class="enterprise-hero">
+  <div>
+    <h2 style="margin:0;font-size:1.3rem;">Company Asset Management</h2>
+    <p style="margin:0.2rem 0 0;color:var(--muted);font-size:0.85rem;">Register company assets, assign hardware to employees, and track returns or maintenance.</p>
+  </div>
+</div>
+
+<div class="{% if is_mgr %}grid-2{% endif %}" style="gap:1.25rem;align-items:start;">
+  {% if is_mgr %}
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Register Asset</h3></div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('enterprise.assets_list') }}" style="display:flex;flex-direction:column;gap:0.7rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">
+          <div><label class="form-label">Asset Tag</label><input type="text" name="asset_tag" class="form-control" placeholder="Auto-generated if blank"></div>
+          <div><label class="form-label">Category</label>
+            <select name="category" class="form-control">
+              <option>Laptop</option><option>Monitor</option><option>Mobile</option><option>Access Card</option><option>Other</option>
+            </select>
+          </div>
+        </div>
+        <div><label class="form-label">Asset Name *</label><input type="text" name="name" class="form-control" required placeholder="e.g. Dell Latitude 5440"></div>
+        <div><label class="form-label">Serial Number</label><input type="text" name="serial_number" class="form-control"></div>
+        <button type="submit" class="btn btn-primary">Register Asset</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-header"><h3 style="margin:0;">Asset Inventory</h3></div>
+    <div class="card-body table-responsive-wrap">
+      {% if assets %}
+      <table class="table">
+        <thead><tr><th>Tag</th><th>Asset</th><th>Category</th><th>Assigned To</th><th>Status</th>{% if is_mgr %}<th>Action</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for a in assets %}
+          <tr>
+            <td><strong>{{ a.asset_tag }}</strong></td>
+            <td>{{ a.name }}</td>
+            <td>{{ a.category }}</td>
+            <td>{{ a.assigned_to.full_name if a.assigned_to else '-' }}</td>
+            <td><span class="badge {% if a.status == 'Available' %}badge-success{% elif a.status == 'Assigned' %}badge-info{% else %}badge-warning{% endif %}">{{ a.status }}</span></td>
+            {% if is_mgr %}
+            <td>
+              {% if a.status == 'Available' and employees %}
+              <form method="POST" action="{{ url_for('enterprise.assign_asset', asset_id=a.id) }}" style="display:inline-flex;gap:0.25rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <select name="employee_id" class="form-control form-control-sm" style="max-width:140px;">
+                  {% for e in employees %}<option value="{{ e.id }}">{{ e.full_name }}</option>{% endfor %}
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm">Assign</button>
+              </form>
+              {% elif a.status == 'Assigned' %}
+              <form method="POST" action="{{ url_for('enterprise.return_asset', asset_id=a.id) }}" style="display:inline-flex;gap:0.25rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <button name="status" value="Available" class="btn btn-outline btn-sm">Return</button>
+              </form>
+              {% else %}-{% endif %}
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p style="color:var(--muted);">No assets registered yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

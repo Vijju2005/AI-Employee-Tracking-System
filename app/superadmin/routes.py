@@ -1605,3 +1605,204 @@ def diagnostics_calendar_years():
         }), 200
     except Exception:
         return jsonify({"status": "error", "message": "Unable to retrieve diagnostic data."}), 500
+
+
+def _dir_size_bytes(path: str) -> int:
+    import os
+    total = 0
+    if path and os.path.isdir(path):
+        for root, _, files in os.walk(path):
+            for fn in files:
+                fp = os.path.join(root, fn)
+                try:
+                    total += os.path.getsize(fp)
+                except OSError:
+                    pass
+    return total
+
+
+def _fmt_bytes(num_bytes: int) -> str:
+    if num_bytes < 1024:
+        return f"{num_bytes} B"
+    if num_bytes < 1024 * 1024:
+        return f"{num_bytes / 1024:.1f} KB"
+    return f"{num_bytes / (1024 * 1024):.2f} MB"
+
+
+@superadmin_bp.route("/usage-metrics")
+@login_required
+@superadmin_required
+def usage_metrics():
+    """Super Admin System / Tenant Usage Metrics powered by real DB & storage telemetry."""
+    import csv
+    import io
+    import os
+    from datetime import datetime, timedelta
+    from flask import Response, current_app
+    from sqlalchemy import func, inspect
+    from app.models import (
+        Attendance, AuditLog, BirthdayPoster, Company, Employee, EmployeeDocument,
+        Expense, HelpDeskTicket, JobCandidate, JobOpening, LeaveRequest,
+        LoginHistory, PayrollRun, Payslip, User,
+    )
+    from app.engagement.poster_ai_service import get_poster_storage_dir
+
+    start_str = (request.args.get("start_date") or "").strip()
+    end_str = (request.args.get("end_date") or "").strip()
+    search_q = (request.args.get("q") or "").strip().lower()
+    status_filter = (request.args.get("status") or "").strip()
+    sort_by = (request.args.get("sort") or "activities").strip()
+    sort_dir = (request.args.get("dir") or "desc").strip().lower()
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = 10
+
+    start_dt = None
+    end_dt = None
+    try:
+        if start_str:
+            start_dt = datetime.fromisoformat(start_str)
+        if end_str:
+            end_dt = datetime.fromisoformat(end_str) + timedelta(days=1)
+    except ValueError:
+        start_dt = end_dt = None
+
+    # 1. Core Usage Overview
+    total_users = User.query.count()
+    active_users = User.query.filter_by(is_active=True).count()
+    total_companies = Company.query.count()
+    is_multi_company = total_companies > 1
+    db_tables_count = len(inspect(db.engine).get_table_names())
+
+    login_q = LoginHistory.query
+    audit_q = AuditLog.query
+    if start_dt:
+        login_q = login_q.filter(LoginHistory.login_at >= start_dt)
+        audit_q = audit_q.filter(AuditLog.created_at >= start_dt)
+    if end_dt:
+        login_q = login_q.filter(LoginHistory.login_at < end_dt)
+        audit_q = audit_q.filter(AuditLog.created_at < end_dt)
+
+    total_logins = login_q.count()
+    successful_logins = login_q.filter(LoginHistory.status == "Success").count()
+    failed_logins = login_q.filter(LoginHistory.status != "Success").count()
+    total_activities = audit_q.count()
+
+    # 2. Measurable Storage Breakdown
+    static_uploads = os.path.join(current_app.root_path, "static", "uploads")
+    avatars_bytes = _dir_size_bytes(os.path.join(static_uploads, "avatars"))
+    docs_bytes = _dir_size_bytes(os.path.join(static_uploads, "documents"))
+    policies_bytes = _dir_size_bytes(os.path.join(static_uploads, "policies"))
+    try:
+        posters_bytes = _dir_size_bytes(get_poster_storage_dir())
+    except RuntimeError:
+        posters_bytes = 0
+    backups_bytes = _dir_size_bytes(os.path.join(os.path.dirname(current_app.root_path), "backups"))
+
+    db_bytes = 0
+    db_label = "Managed MySQL"
+    if db.engine.dialect.name == "sqlite" and db.engine.url.database and os.path.isfile(db.engine.url.database):
+        db_bytes = os.path.getsize(db.engine.url.database)
+        db_label = _fmt_bytes(db_bytes)
+
+    total_storage_bytes = db_bytes + avatars_bytes + docs_bytes + policies_bytes + posters_bytes + backups_bytes
+    storage_rows = [
+        {"category": "Database", "size_label": db_label, "bytes": db_bytes},
+        {"category": "Employee Profile Images", "size_label": _fmt_bytes(avatars_bytes), "bytes": avatars_bytes},
+        {"category": "Documents", "size_label": _fmt_bytes(docs_bytes), "bytes": docs_bytes},
+        {"category": "Birthday Posters", "size_label": _fmt_bytes(posters_bytes), "bytes": posters_bytes},
+        {"category": "Backups", "size_label": _fmt_bytes(backups_bytes), "bytes": backups_bytes},
+        {"category": "Other Uploaded Files", "size_label": _fmt_bytes(policies_bytes), "bytes": policies_bytes},
+    ]
+
+    # 3. Real Module Usage Table
+    def _audit_cnt(mod_names):
+        return audit_q.filter(AuditLog.module.in_(mod_names)).count()
+
+    raw_modules = [
+        {"module": "Employee Management", "records": Employee.query.count(), "activities": _audit_cnt(["Employee", "Employee Management", "Onboarding"]), "status": "Active"},
+        {"module": "Attendance", "records": Attendance.query.count(), "activities": _audit_cnt(["Attendance", "Workforce Request"]), "status": "Active"},
+        {"module": "Leave Management", "records": LeaveRequest.query.count(), "activities": _audit_cnt(["Leave", "Leave Management"]), "status": "Active"},
+        {"module": "Payroll", "records": PayrollRun.query.count() + Payslip.query.count(), "activities": _audit_cnt(["Payroll"]), "status": "Active"},
+        {"module": "Expenses", "records": Expense.query.count(), "activities": _audit_cnt(["Expense", "Expenses"]), "status": "Active"},
+        {"module": "Recruitment", "records": JobOpening.query.count() + JobCandidate.query.count(), "activities": _audit_cnt(["Recruitment"]), "status": "Active"},
+        {"module": "Birthday Management", "records": BirthdayPoster.query.count(), "activities": _audit_cnt(["Birthday Poster", "Birthday Email"]), "status": "Active"},
+        {"module": "Reports", "records": EmployeeDocument.query.count(), "activities": _audit_cnt(["Reports", "Report"]), "status": "Active"},
+        {"module": "Help Desk", "records": HelpDeskTicket.query.count(), "activities": _audit_cnt(["Help Desk"]), "status": "Active" if HelpDeskTicket.query.count() else "Idle"},
+    ]
+
+    if search_q:
+        raw_modules = [m for m in raw_modules if search_q in m["module"].lower()]
+    if status_filter:
+        raw_modules = [m for m in raw_modules if m["status"].lower() == status_filter.lower()]
+
+    reverse = sort_dir != "asc"
+    if sort_by in ("records", "activities", "module", "status"):
+        raw_modules.sort(key=lambda x: x[sort_by], reverse=reverse)
+
+    if request.args.get("export") == "csv":
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["Module", "Total Records", "Audit Activities", "Status"])
+        for m in raw_modules:
+            writer.writerow([m["module"], m["records"], m["activities"], m["status"]])
+        return Response(
+            buf.getvalue(),
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=hrms360_system_usage_metrics.csv"},
+        )
+
+    total_mod_count = len(raw_modules)
+    total_pages = max(1, (total_mod_count + per_page - 1) // per_page)
+    page = min(page, total_pages)
+    modules_page = raw_modules[(page - 1) * per_page: page * per_page]
+
+    # 4. Support Metrics from real HelpDeskTicket
+    total_tickets = HelpDeskTicket.query.count()
+    resolved_tickets = HelpDeskTicket.query.filter(HelpDeskTicket.status.in_(["Resolved", "Closed"])).count()
+    pending_tickets = max(0, total_tickets - resolved_tickets)
+    resolved_rows = HelpDeskTicket.query.filter(HelpDeskTicket.resolved_at.isnot(None)).all()
+    if resolved_rows:
+        avg_hours = sum((t.resolved_at - t.created_at).total_seconds() / 3600.0 for t in resolved_rows if t.resolved_at and t.created_at) / len(resolved_rows)
+        avg_resolution_str = f"{avg_hours:.1f} hrs"
+    else:
+        avg_resolution_str = "Not Available"
+
+    recent_audit = audit_q.order_by(AuditLog.created_at.desc()).limit(10).all()
+    top_modules = (
+        audit_q.with_entities(AuditLog.module, func.count(AuditLog.id).label("cnt"))
+        .group_by(AuditLog.module)
+        .order_by(func.count(AuditLog.id).desc())
+        .limit(6)
+        .all()
+    )
+
+    return render_template(
+        "superadmin/usage_metrics.html",
+        page_heading="Tenant Usage Metrics" if is_multi_company else "System Usage Metrics",
+        is_multi_company=is_multi_company,
+        total_companies=total_companies,
+        total_users=total_users,
+        active_users=active_users,
+        total_logins=total_logins,
+        successful_logins=successful_logins,
+        failed_logins=failed_logins,
+        db_tables_count=db_tables_count,
+        total_storage_label=_fmt_bytes(total_storage_bytes),
+        total_activities=total_activities,
+        storage_rows=storage_rows,
+        modules=modules_page,
+        page=page,
+        total_pages=total_pages,
+        total_tickets=total_tickets,
+        resolved_tickets=resolved_tickets,
+        pending_tickets=pending_tickets,
+        avg_resolution_str=avg_resolution_str,
+        recent_audit=recent_audit,
+        top_modules=top_modules,
+        start_date=start_str,
+        end_date=end_str,
+        q=search_q,
+        status_filter=status_filter,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+    )

@@ -8,7 +8,7 @@ from enum import Enum as PyEnum
 
 from flask_login import UserMixin
 from sqlalchemy import (
-    Boolean, Column, DateTime, Enum, Float, ForeignKey,
+    Boolean, Column, Date, DateTime, Enum, Float, ForeignKey,
     Integer, String, Text, Time, UniqueConstraint, Index,
 )
 from sqlalchemy.orm import relationship
@@ -1791,3 +1791,137 @@ class BirthdayPoster(db.Model):
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, default=utcnow, nullable=False)
     published_at = Column(DateTime, default=utcnow, nullable=True)
+
+
+# ---------------------------------------------------------------------------
+# Enterprise Operations Models (Workforce Requests, Performance, Training,
+# Lifecycle, Assets, Help Desk, Knowledge Base)
+# ---------------------------------------------------------------------------
+
+class WorkforceRequest(db.Model):
+    __tablename__ = "workforce_requests"
+
+    id = Column(Integer, primary_key=True)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
+    request_type = Column(String(30), nullable=False, index=True)  # overtime, wfh, shift_swap, timesheet
+    request_date = Column(Date, nullable=False)
+    hours = Column(Float, nullable=True, default=0.0)
+    details = Column(Text, nullable=False)
+    status = Column(String(20), nullable=False, default="Pending", index=True)  # Pending, Approved, Rejected
+    reviewed_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    review_note = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    employee = relationship("Employee", foreign_keys=[employee_id])
+
+
+class PerformanceReview(db.Model):
+    __tablename__ = "performance_reviews"
+
+    id = Column(Integer, primary_key=True)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
+    reviewer_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    review_period = Column(String(60), nullable=False)
+    goal_title = Column(String(200), nullable=False)
+    kpi_score = Column(Float, nullable=True, default=0.0)
+    rating = Column(Integer, nullable=False, default=3)  # 1..5
+    feedback = Column(Text, nullable=True)
+    status = Column(String(30), nullable=False, default="In Review", index=True)  # Draft, In Review, Completed
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    employee = relationship("Employee", foreign_keys=[employee_id])
+
+
+class TrainingProgram(db.Model):
+    __tablename__ = "training_programs"
+
+    id = Column(Integer, primary_key=True)
+    title = Column(String(160), nullable=False)
+    trainer_name = Column(String(120), nullable=True)
+    certification_name = Column(String(160), nullable=True)
+    start_date = Column(Date, nullable=True)
+    end_date = Column(Date, nullable=True)
+    description = Column(Text, nullable=True)
+    status = Column(String(30), nullable=False, default="Active")
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+
+class TrainingAssignment(db.Model):
+    __tablename__ = "training_assignments"
+
+    id = Column(Integer, primary_key=True)
+    program_id = Column(Integer, ForeignKey("training_programs.id", ondelete="CASCADE"), nullable=False, index=True)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
+    status = Column(String(30), nullable=False, default="Assigned")  # Assigned, In Progress, Completed
+    completed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    program = relationship("TrainingProgram", foreign_keys=[program_id])
+    employee = relationship("Employee", foreign_keys=[employee_id])
+
+
+class EmployeeLifecycleEvent(db.Model):
+    __tablename__ = "employee_lifecycle_events"
+
+    id = Column(Integer, primary_key=True)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
+    event_type = Column(String(40), nullable=False, index=True)  # Probation, Confirmation, Promotion, Resignation, Exit Interview, Clearance, Termination
+    effective_date = Column(Date, nullable=False)
+    previous_role = Column(String(120), nullable=True)
+    new_role = Column(String(120), nullable=True)
+    notes = Column(Text, nullable=True)
+    status = Column(String(30), nullable=False, default="Pending", index=True)  # Pending, Approved, Completed
+    approved_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    employee = relationship("Employee", foreign_keys=[employee_id])
+
+
+class AssetItem(db.Model):
+    __tablename__ = "asset_items"
+
+    id = Column(Integer, primary_key=True)
+    asset_tag = Column(String(60), unique=True, nullable=False, index=True)
+    name = Column(String(140), nullable=False)
+    category = Column(String(80), nullable=False, default="Laptop")
+    serial_number = Column(String(100), nullable=True)
+    status = Column(String(30), nullable=False, default="Available", index=True)  # Available, Assigned, Maintenance, Retired
+    assigned_to_id = Column(Integer, ForeignKey("employees.id", ondelete="SET NULL"), nullable=True, index=True)
+    assigned_at = Column(DateTime, nullable=True)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    assigned_to = relationship("Employee", foreign_keys=[assigned_to_id])
+
+
+class HelpDeskTicket(db.Model):
+    __tablename__ = "helpdesk_tickets"
+
+    id = Column(Integer, primary_key=True)
+    ticket_number = Column(String(30), unique=True, nullable=False, index=True)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
+    category = Column(String(60), nullable=False, default="HR Support")
+    subject = Column(String(200), nullable=False)
+    description = Column(Text, nullable=False)
+    priority = Column(String(20), nullable=False, default="Medium")  # Low, Medium, High, Urgent
+    status = Column(String(25), nullable=False, default="Open", index=True)  # Open, In Progress, Resolved, Closed
+    assigned_to_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    resolution_notes = Column(Text, nullable=True)
+    resolved_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    employee = relationship("Employee", foreign_keys=[employee_id])
+
+
+class KnowledgeArticle(db.Model):
+    __tablename__ = "knowledge_articles"
+
+    id = Column(Integer, primary_key=True)
+    title = Column(String(200), nullable=False)
+    category = Column(String(80), nullable=False, default="General HR")
+    content = Column(Text, nullable=False)
+    visibility = Column(String(30), nullable=False, default="all")  # all, hr_admin
+    author_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    is_published = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)

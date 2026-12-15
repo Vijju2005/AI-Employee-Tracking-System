@@ -132,6 +132,18 @@ def admin_dashboard():
     recent_activities.sort(key=lambda x: x["time"] or datetime.min, reverse=True)
     recent_activities = recent_activities[:6]
 
+    from app.attendance.routes import _resolve_personal_employee
+    personal_employee = _resolve_personal_employee(current_user)
+    personal_attendance = None
+    if personal_employee:
+        personal_attendance = (
+            Attendance.query.filter_by(employee_id=personal_employee.id, check_out=None)
+            .order_by(Attendance.created_at.desc())
+            .first()
+        )
+        if not personal_attendance:
+            personal_attendance = Attendance.query.filter_by(employee_id=personal_employee.id, date=today).first()
+
     return render_template(
         "dashboard/admin.html",
         today=today,
@@ -149,6 +161,8 @@ def admin_dashboard():
         upcoming_holidays=upcoming_holidays,
         total_holidays_2026=total_holidays_2026,
         recent_activities=recent_activities,
+        personal_employee=personal_employee,
+        personal_attendance=personal_attendance,
     )
 
 
